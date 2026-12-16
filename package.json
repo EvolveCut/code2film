@@ -1,13 +1,25 @@
 {
   "name": "code2film",
   "version": "0.1.0",
-  "repository": "github:EvolveCut/code2film",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EvolveCut/code2film.git"
+  },
   "description": "Video from code, 2D and 3D: every frame is a function of its time",
   "license": "Apache-2.0",
   "type": "module",
-  "bin": { "code2film": "bin/code2film.mjs" },
-  "engines": { "node": ">=22" },
-  "files": ["bin", "src", "examples", "SKILL.md"],
+  "bin": {
+    "code2film": "bin/code2film.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "SKILL.md"
+  ],
   "dependencies": {
     "manifold-3d": "3.2.1",
     "three": "0.187.0"
