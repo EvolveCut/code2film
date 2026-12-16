@@ -1,0 +1,72 @@
+:root {
+  --ground: #ecebe8; --card: #f7f6f4; --piece: #ffffff; --ink: #161616; --quiet: #6b6a66; --line: #d9d7d2;
+  --accent: #d9541e; --on-accent: #ffffff; --bad: #b3261e; --stage: #1c1c1e;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #17171a; --card: #202024; --piece: #2c2c31; --ink: #f1f0ee; --quiet: #a09f9b; --line: #34343a; --accent: #f0804a; --on-accent: #17171a; --bad: #ff8a80; --stage: #0c0c0e; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-rows: auto 1fr auto; background: var(--ground); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+header { display: flex; gap: 12px; align-items: baseline; padding: 12px 16px; }
+.quiet { color: var(--quiet); }
+#status { margin-left: auto; }
+#status.bad { color: var(--bad); }
+main { display: grid; grid-template-columns: 1fr 280px; gap: 12px; padding: 0 16px; min-height: 0; }
+#viewer { background: var(--stage); border-radius: 12px; display: grid; place-items: center; overflow: hidden; min-height: 0; padding: 16px; }
+#fit { position: relative; }
+#scene { border: 0; display: block; transform-origin: 0 0; position: absolute; left: 0; top: 0; background: transparent; }
+#touch { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+#touch.held { cursor: grabbing; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 8px; }
+.row button { height: 30px; min-width: 34px; padding: 0 10px; border: 0; border-radius: 15px; background: var(--line); color: var(--ink); cursor: pointer; }
+.row button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.row button:disabled { opacity: 0.45; cursor: default; }
+aside p { margin: 0 4px 8px; }
+/* The camera stays in reach while the list of objects scrolls under it */
+#cam { position: sticky; top: -12px; z-index: 1; margin: -12px -12px 8px; padding: 12px 12px 1px; background: var(--card); border-bottom: 1px solid var(--line); }
+.row button.main { background: var(--ink); color: var(--ground); }
+#keys { max-height: 170px; overflow: auto; margin-bottom: 8px; }
+#keys li { display: flex; gap: 4px; align-items: center; }
+#keys .object { flex: 1; min-width: 0; }
+.object span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.object span:first-child { flex: none; }
+#keys .object[aria-current="true"] { background: var(--line); }
+#keys .small { height: 26px; padding: 0 8px; border: 0; border-radius: 13px; background: transparent; color: var(--quiet); cursor: pointer; }
+#keys .small:hover { background: var(--line); color: var(--ink); }
+#keys .small[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+aside { background: var(--card); border-radius: 12px; padding: 12px; overflow: hidden auto; min-height: 0; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--quiet); margin: 4px 4px 8px; }
+#hint { margin: 0 4px 8px; }
+ul { list-style: none; margin: 0; padding: 0; }
+ul ul { padding-left: 14px; }
+.object { display: flex; gap: 8px; width: 100%; align-items: baseline; text-align: left; border: 0; border-radius: 8px; padding: 6px 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.object:hover { background: var(--line); }
+.object[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.object[aria-selected="true"] .kind { color: inherit; opacity: 0.8; }
+.kind { color: var(--quiet); font-size: 12px; margin-left: auto; }
+#chosen { margin-top: 16px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 4px 12px; }
+dt { color: var(--quiet); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+footer { display: flex; gap: 8px; align-items: center; padding: 12px 16px; }
+button { font: inherit; }
+footer button, #clear { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--line); color: var(--ink); cursor: pointer; }
+footer button.main { background: var(--ink); color: var(--ground); min-width: 72px; }
+#track { flex: 1; min-width: 0; display: grid; gap: 4px; }
+#time { width: 100%; margin: 0; accent-color: var(--accent); }
+/* A picture for each key, its middle over the key's time on the slider (whose knob stops half its width short of each end) */
+#strip { position: relative; height: 62px; margin: 0 8px; }
+#strip[hidden] { display: none; }
+#strip button { position: absolute; top: 0; width: 96px; height: 54px; margin-left: -48px; padding: 0; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--line); cursor: pointer; }
+/* The key's own moment, under its picture (a picture near an end is held inside the track) */
+#strip i { position: absolute; bottom: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--quiet); }
+#strip img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+#strip span { position: absolute; left: 3px; top: 3px; padding: 0 5px; border-radius: 8px; background: var(--ink); color: var(--ground); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+#strip button.cut { border-left: 4px solid var(--ink); }
+#strip button:hover, #strip button:focus-visible { z-index: 2; border-color: var(--ink); }
+#strip button[aria-current="true"] { z-index: 1; border-color: var(--accent); }
+#strip button.cut[aria-current="true"] { border-left-color: var(--accent); }
+#clock { min-width: 190px; text-align: right; font-variant-numeric: tabular-nums; color: var(--quiet); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 720px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } aside { max-height: 40vh; } }

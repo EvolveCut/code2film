@@ -1,0 +1,74 @@
+// code2film check <scene.html>: is the scene a function of its time?
+//   - it loads and draws without an error
+//   - a frame is the same picture whatever was drawn before it: some frames
+//     are drawn in order, again in reverse, and once more on a page loaded
+//     anew, and each frame's three pictures must be the same
+//   - its first frame has a picture in it
+//   - how long a frame takes
+// A problem is { level: 'error' | 'warning', check, message }.
+
+import crypto from 'node:crypto'
+import { serve } from './serve.mjs'
+import { openScene } from './browser.mjs'
+import { blank } from './png.mjs'
+
+const SLOW = 100 // ms a frame, the same line EvolveCut draws
+const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 16)
+
+// Up to n frames spread over the film, the first and the last among them
+const spread = (frames, n) => [...new Set(Array.from({ length: Math.min(n, frames) }, (_, i) => Math.round((i * (frames - 1)) / Math.max(1, Math.min(n, frames) - 1))))]
+
+export async function check(file, { browser, samples = 8 } = {}) {
+  const server = await serve(file)
+  const problems = []
+  const problem = (level, check, message) => problems.push({ level, check, message })
+  let scene = null
+  try {
+    scene = await openScene(server.url, { browser })
+    const { film } = scene
+    const which = spread(film.frames, samples)
+    const seen = new Map(which.map(f => [f, []]))
+    const times = []
+    let first = null
+
+    const pass = async order => {
+      for (const f of order) {
+        const t0 = performance.now()
+        const png = await scene.frame(f)
+        times.push({ f, ms: performance.now() - t0 })
+        seen.get(f).push(hash(png))
+        if (f === 0) first ??= png
+      }
+    }
+    await pass(which)
+    await pass([...which].reverse())
+    const drawnWith = await scene.evaluate('SF.drawnWith()')
+    const objects = await scene.evaluate('SF.objects().length')
+    for (const e of await scene.errors()) problem('error', 'draw', e)
+    scene.close()
+    scene = await openScene(server.url, { browser })
+    await pass([...which.slice(1), which[0]])
+    for (const e of await scene.errors()) if (!problems.some(p => p.message === e)) problem('error', 'draw', e)
+
+    for (const [f, hashes] of seen) {
+      if (new Set(hashes).size > 1) problem('error', 'same', `frame ${f} is not always the same picture (${hashes.join(', ')}): something in it depends on what was drawn before`)
+    }
+    if (first && blank(first)) problem('warning', 'first', 'the first frame is one flat colour: a film that opens on this scene opens on nothing')
+
+    // The first drawing of each page compiles and uploads: not a frame's own time
+    const steady = times.slice(1).filter((_, i) => i !== which.length * 2 - 1).map(t => t.ms).sort((a, b) => a - b)
+    const median = steady.length ? Math.round(steady[Math.floor(steady.length / 2)]) : 0
+    const slowest = steady.length ? Math.round(steady.at(-1)) : 0
+    if (median > SLOW) problem('warning', 'slow', `a frame takes ${median} ms to draw and capture (over ${SLOW})`)
+
+    return {
+      ok: !problems.some(p => p.level === 'error'),
+      film, frames: which, problems,
+      time: { median, slowest },
+      drawnWith, objects
+    }
+  } finally {
+    scene?.close()
+    server.close()
+  }
+}

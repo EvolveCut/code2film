@@ -1,0 +1,17 @@
+{
+  "recorded": { "walk": "./walk.bvh", "wave": "./wave.bvh" },
+  "acts": [
+    { "from": 0.2, "walk": [[-5.4, 3.4], [-1.6, 2.6], [0.6, 1.5]], "as": "walk" },
+    { "from": 4, "to": 6.6, "look": "button" },
+    { "from": 4.9, "to": 6.4, "reach": "button", "with": "right" },
+    { "from": 6.3, "to": 8.6, "clip": "wave", "only": "upper" }
+  ],
+  "shots": [
+    { "at": 0, "eye": [-8.5, 1.7, 9.5], "look": "hero/hips/spine/chest", "fov": 26 },
+    { "at": 0.833, "eye": [-8.118, 1.662, 9.406], "look": [-5.267, 1.254, 4.142], "fov": 25.235 },
+    { "at": 3.133, "eye": [4.51, 1.766, 2.572], "look": [-1.348, 0.788, 1.72], "fov": 35.582 },
+    { "at": 4.6, "by": "hero", "eye": [3, 1.3, 2.8], "look": "hero/hips/spine/chest", "fov": 40 },
+    { "at": 6, "eye": [2.6, 1.5, 3.6], "look": "button", "fov": 30 },
+    { "at": 8, "eye": [3.2, 1.5, 4.6], "look": "hero/hips/spine/chest", "fov": 30 }
+  ]
+}

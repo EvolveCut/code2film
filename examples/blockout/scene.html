@@ -1,0 +1,63 @@
+<style>
+  #ground { position: absolute; inset: 0; background: #cfcdc8; }
+</style>
+<div id="ground"></div>
+<canvas id="space"></canvas>
+
+<script type="module">
+// A blockout (白模): what matters is where the camera is and what the figure
+// does. Both are data, in scene.json beside this file, and both a function
+// of t:
+//   acts      what the figure does, by time (code2film/acts.js: walk, clip,
+//             leap, reach, hold, look; a time may be a moment of the walks)
+//   recorded  the motion capture the acts name: a file beside this one (walk.bvh,
+//             wave.bvh: CREDITS.md), or an action of the action packs by its
+//             name, <pack id>:<clip id> (code2film actions search …; --packs)
+//   shots     where the camera is, by time (code2film/shots.js): made by hand
+//             in the preview (Key here), or written
+import { stage, THREE } from 'code2film'
+import { mannequin } from 'code2film/figure.js'
+import { cast } from 'code2film/acts.js'
+import { shoot } from 'code2film/shots.js'
+
+export const film = { width: 1920, height: 1080, fps: 30, seconds: 8 }
+
+let s, perform
+const hero = mannequin(new THREE.MeshStandardMaterial({ color: 0xd9541e, roughness: 0.75 }), 'hero')
+
+// --- The scene ------------------------------------------------------------------------
+
+export async function setup(ctx) {
+  s = stage(ctx, { canvas: document.getElementById('space') })
+  s.renderer.shadowMap.enabled = true
+  s.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  s.scene.fog = new THREE.Fog(0xcfcdc8, 22, 60)
+  s.scene.environmentIntensity = 0.6
+
+  const sun = new THREE.DirectionalLight(0xffffff, 1.7)
+  sun.position.set(-7, 11, 6)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(4096, 4096)
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 })
+  sun.shadow.bias = -0.0004
+  sun.shadow.normalBias = 0.02
+  sun.shadow.radius = 3
+  s.scene.add(sun)
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0xcfcdc8, roughness: 1 }))
+  floor.name = 'floor'
+  floor.rotation.x = -Math.PI / 2
+  floor.receiveShadow = true
+  s.scene.add(floor)
+  await s.load('./set.glb')
+
+  s.scene.add(hero.root)
+  perform = await cast(s, ctx, [hero])
+}
+
+export function draw(t, ctx) {
+  perform(t)
+  shoot(s, ctx.data.shots, t)
+  s.render()
+}
+</script>

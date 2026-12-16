@@ -1,0 +1,57 @@
+<style>
+  #ground { position: absolute; inset: 0; background: #e9e7e2; }
+  #caption { position: absolute; left: 96px; top: 84px; font: 600 64px system-ui, sans-serif; color: #111; animation: rise 0.8s both ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+</style>
+<div id="ground"></div>
+<canvas id="space"></canvas>
+<div id="caption">One orbit</div>
+
+<script type="module">
+import { stage, THREE } from 'code2film'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+export const film = { width: 1920, height: 1080, fps: 30, seconds: 4 }
+
+let s, phone
+export function setup(ctx) {
+  s = stage(ctx, { canvas: document.getElementById('space'), fov: 32 })
+
+  // The picture on the screen
+  const c = document.createElement('canvas'); c.width = 720; c.height = 1480
+  const g = c.getContext('2d')
+  const wash = g.createLinearGradient(0, 0, 720, 1480); wash.addColorStop(0, '#1b1b1f'); wash.addColorStop(1, '#d9541e')
+  g.fillStyle = wash; g.fillRect(0, 0, 720, 1480)
+  g.fillStyle = '#fff'; g.font = '600 96px system-ui, sans-serif'; g.fillText('Hello', 80, 260)
+  for (let i = 0; i < 5; i++) { g.globalAlpha = 0.18 + i * 0.1; g.fillRect(80, 420 + i * 180, 560, 120) }
+  const picture = new THREE.CanvasTexture(c); picture.colorSpace = THREE.SRGBColorSpace; picture.anisotropy = 8
+
+  phone = new THREE.Group(); phone.name = 'phone'
+  const body = new THREE.Mesh(new RoundedBoxGeometry(1.5, 3.1, 0.16, 8, 0.12), new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.9, roughness: 0.25 }))
+  body.name = 'body'
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 2.96), new THREE.MeshBasicMaterial({ map: picture, toneMapped: false }))
+  screen.name = 'screen'; screen.position.z = 0.081
+  phone.add(body, screen)
+  s.scene.add(phone)
+
+  const beads = new THREE.Group(); beads.name = 'beads'
+  const rng = ctx.rng(1)
+  const clay = new THREE.MeshStandardMaterial({ color: 0xd9541e, metalness: 0.2, roughness: 0.4 })
+  for (let i = 0; i < 14; i++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.1 + rng() * 0.16, 32, 20), clay)
+    bead.name = `bead-${String(i + 1).padStart(2, '0')}`
+    const a = rng() * Math.PI * 2, r = 1.8 + rng() * 1.8
+    bead.position.set(Math.cos(a) * r, (rng() - 0.5) * 3.2, Math.sin(a) * r)
+    beads.add(bead)
+  }
+  s.scene.add(beads)
+}
+
+export function draw(t, ctx) {
+  const k = t / ctx.d, a = k * Math.PI * 2
+  s.camera.position.set(Math.sin(a) * 7.5, 0.6 + Math.sin(a) * 0.6, Math.cos(a) * 7.5)
+  s.camera.lookAt(0, 0, 0)
+  phone.rotation.y = Math.sin(a) * 0.25
+  s.render()
+}
+</script>

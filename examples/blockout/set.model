@@ -1,0 +1,31 @@
+# Blockout village set (Y-up, metres, floor at y=0)
+
+clay = mat(#e9e7e2, rough=0.9)
+dark = mat(#2a2a2e, rough=0.6)
+
+house = room(3.2, 2.7, 2.6, wall=0.18)
+  | opening(front, w=0.95, h=2.05, frame=0.04, frameMat=dark)
+  | window(right, w=1.0, h=0.9, sill=0.9, frame=0.04, frameMat=dark)
+  | mat(clay)
+  | move(-2.2, 0, -1.6)
+  | turn(8.6)
+
+house/roof = gable(3.7, 0.65, 3.1) | mat(clay) | on(house)
+house/door = door(0.86, 2.0, side=left, handleMat=dark) | move(0, 0, 1.21)
+
+_win = box(1.8, 0.9, 0.5)
+tower = arch(1.4, 5.2, 1.4, leg=0.28)
+  | cut(_win, at=(0, 3.6, 0))
+  | mat(clay)
+  | move(3.2, 0, -2.6)
+  | turn(-17.2)
+
+wall = box(4.4, 1.0, 0.3, r=0.04) | mat(clay) | move(-4.6, 0, 1.4) | turn(5.7)
+bench = box(1.6, 0.42, 0.5, r=0.05) | mat(clay) | move(2.9, 0, 0.2) | turn(-28.6)
+
+post-1 = cyl(0.09, 1.1) | mat(clay) | move(-3.6, 0, 4.9)
+post-2 = cyl(0.09, 1.1) | mat(clay) | move(-2.1, 0, 4.9)
+post-3 = cyl(0.09, 1.1) | mat(clay) | move(-0.6, 0, 4.9)
+
+stand = cyl(0.08, 1.12, rTop=0.06) | mat(clay) | move(1.14, 0, 1.36)
+button = sphere(0.07) | mat(dark) | on(stand)

@@ -1,0 +1,68 @@
+---
+name: code2film
+description: How to build deterministic 3D previs/blockout scenes and watertight .glb props/architectural sets with code2film: modeling with `code2film model`, loading .glb sets via `stage.load`, animating figures with `acts.js` and objects with `keys.js`, camera shots in `scene.json`, and verifying determinism with `code2film check` and `render`.
+---
+
+# code2film — Deterministic 3D Scenes & `.glb` Modeling
+
+Every frame of a `code2film` scene is a pure function of time `t` (`scene.html` + `scene.json`), using right-handed **Y-up**, **metres**, **floor at `y = 0`**, **front `+z`**.
+
+## 1. Build Static Props & Architectural Sets (`code2film model`)
+
+Write a `.model` script (`set.model`) and compile it to a watertight manifold `.glb` + optional 4-view PNG preview:
+
+```bash
+npx code2film model set.model -o set.glb --preview=preview.png
+npx code2film model spec   # full primitive & pipe-op reference
+```
+
+Key patterns:
+- **Architectural rooms with real openings**: `room(w, h, d, wall=0.18) | opening(front, w=0.95, h=2.05, frame=0.05, frameMat=#2a2a2e) | window(right, frame=0.04, frameMat=#2a2a2e)` — hollowed manifold walls so figures walk through doorways without false collisions.
+- **Hinged doors, shutters & auto-fitting**: `house/door = door(0.92, 2.02, side=left) | fit(house, front)` and `house/win_l = shutter | hinge(left) | fit(house, right, side=left)` bake the node origin onto the hinge edge and snap cleanly into the room's opening with `6 mm` clearance (`keys.js` `turn` swings them naturally).
+- **Relational placement**: `on(base)`, `align(x|y|z, min|center|max, ref|val)`, `against(ref, front|back|left|right)`, `fit(room, face, side=center|left|right)` — avoid manual Y/Z arithmetic.
+- **Surfaces & curves**: `loft([[y, [[x, z], ...]], ...])`, `sweep(profile2d, path3d)`, `tube(path3d, r=0.04)`, `bevel(width, edges=all|vertical|horizontal|top|bottom)`, `simplify(tol)`, `load("other.glb")`.
+- **Anchors (`spot`)**: `car/seat-driver = spot(0, 0.05, 0.1)` creates an empty `Object3D` for `acts.js` `ride`/`reach`/`look` and `shots.js` `in`/`by`.
+
+## 2. Scene Contract (`scene.html` + `scene.json`)
+
+Code builds/loads the set once in `setup(ctx)`; time-varying data (`recorded`, `acts`, `objects`, `shots`, `mounts`, `speed`) lives in `scene.json` beside `scene.html`.
+
+```html
+<canvas id="space"></canvas>
+<script type="module">
+import { stage, THREE } from 'code2film'
+import { mannequin } from 'code2film/figure.js'
+import { cast } from 'code2film/acts.js'
+import { shoot } from 'code2film/shots.js'
+
+export const film = { width: 1920, height: 1080, fps: 30, seconds: 8 }
+let s, perform
+const hero = mannequin(new THREE.MeshStandardMaterial({ color: 0xd9541e, roughness: 0.75 }), 'hero')
+
+export async function setup(ctx) {
+  s = stage(ctx, { canvas: document.getElementById('space') })
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0xcfcdc8, roughness: 1 }))
+  floor.name = 'floor'; floor.position.y = -0.005; floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true
+  s.scene.add(floor)
+  await s.load('./set.glb')
+  s.scene.add(hero.root)
+  perform = await cast(s, ctx, [hero])
+}
+
+export function draw(t, ctx) {
+  perform(t)
+  shoot(s, ctx.data.shots, t)
+  s.render()
+}
+</script>
+```
+
+Never read `Date.now`, `performance.now`, `setTimeout`, or `requestAnimationFrame` inside `scene.html`.
+
+## 3. Actions, Check & Render
+
+```bash
+npx code2film actions search "walk forward" --loop --packs=../evolvecut-packs
+npx code2film check scene.html --packs=../evolvecut-packs
+npx code2film render scene.html -o out.mp4 --packs=../evolvecut-packs
+```

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>code2film preview</title>
+<link rel="stylesheet" href="/@page/preview.css">
+<header>
+  <strong id="name">scene</strong>
+  <span id="film" class="quiet"></span>
+  <span id="status" role="status" aria-live="polite"></span>
+</header>
+<main>
+  <section id="viewer" aria-label="Scene">
+    <div id="fit"><iframe id="scene" title="The scene" src="about:blank" tabindex="-1"></iframe><div id="touch" aria-hidden="true"></div></div>
+  </section>
+  <aside aria-label="Camera and objects">
+    <div id="cam">
+    <h2>Camera</h2>
+    <p id="camera" role="status" class="quiet">The scene's camera</p>
+    <div class="row">
+      <button id="free" type="button" aria-pressed="false">Free camera (C)</button>
+      <button id="follow" type="button" aria-pressed="false" disabled>Follow the chosen (F)</button>
+    </div>
+    <div class="row" role="group" aria-label="Move the free camera: hold a button down">
+      <button data-hold="left" type="button" aria-label="Turn left (J)">←</button>
+      <button data-hold="right" type="button" aria-label="Turn right (L)">→</button>
+      <button data-hold="up" type="button" aria-label="Tilt up (I)">↑</button>
+      <button data-hold="down" type="button" aria-label="Tilt down (K)">↓</button>
+      <button data-hold="closer" type="button" aria-label="Closer (=)">Closer</button>
+      <button data-hold="farther" type="button" aria-label="Farther (−)">Farther</button>
+      <button data-hold="tighter" type="button" aria-label="Longer lens (X)">Tighter</button>
+      <button data-hold="wider" type="button" aria-label="Wider lens (Z)">Wider</button>
+    </div>
+    <p class="quiet">Drag the picture to turn, Shift-drag to slide, the wheel for distance; W A S D to move, Q and E down and up.</p>
+    <div id="shots" hidden>
+      <h2>Shots</h2>
+      <div class="row">
+        <button id="keep" type="button" class="main">Key here (N)</button>
+        <button id="undo" type="button" disabled>Undo</button>
+        <button id="redo" type="button" disabled>Redo</button>
+      </div>
+      <ul id="keys" aria-label="The camera's keys, by time"></ul>
+    </div>
+    </div>
+    <h2>Objects</h2>
+    <p id="hint" class="quiet">Click an object in the scene, or its name here.</p>
+    <ul id="objects" role="tree" aria-label="Objects of the scene"></ul>
+    <div id="chosen" hidden>
+      <h2>Chosen</h2>
+      <dl id="facts"></dl>
+      <button id="clear" type="button">Clear the choice (Esc)</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  <button id="play" type="button" class="main" aria-pressed="false">Play</button>
+  <button id="back" type="button" aria-label="One frame back (Left arrow)">−1</button>
+  <button id="forward" type="button" aria-label="One frame forward (Right arrow)">+1</button>
+  <div id="track">
+    <div id="strip" role="group" aria-label="The camera's keys, as pictures along the time" hidden></div>
+    <input id="time" type="range" min="0" max="0" value="0" step="1" aria-label="Frame">
+  </div>
+  <output id="clock" for="time"></output>
+</footer>
+<script type="module" src="/@page/preview.js"></script>
+</html>
