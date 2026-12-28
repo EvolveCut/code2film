@@ -138,7 +138,9 @@ export async function openScene(url, opts) {
     const errors = () => page.evaluate('SF.errors')
     async function frame(f) {
       await page.evaluate(`SF.frame(${f}), SF.settled()`)
-      const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: film.width, height: film.height, scale: 1 } })
+      // These lossless frames go straight to the checker or encoder.
+      // Spend less time compressing them in exchange for larger local messages.
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x: 0, y: 0, width: film.width, height: film.height, scale: 1 } })
       return Buffer.from(data, 'base64')
     }
     return { ...page, film, frame, errors }

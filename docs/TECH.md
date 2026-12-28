@@ -33,10 +33,12 @@
 
 ## 5. render
 
-- 每帧：`SF.frame(f)` → `SF.settled()` → `Page.captureScreenshot`（PNG，按片子的尺寸裁）→ 写进 ffmpeg 的标准输入（`libx264`、`yuv420p`、标 Rec.709、`+faststart`）。
+- 每帧：`SF.frame(f)` → `SF.settled()` → `Page.captureScreenshot`（无损 PNG，按片子的尺寸裁，optimizeForSpeed 开启）→ 写进 ffmpeg 的标准输入（`libx264`、`yuv420p`、标 Rec.709、`+faststart`）。
 - 某一帧报错：停，删掉文件，退出码 1。这时先关 ffmpeg 的输入再强制结束它：它在等输入时不理会普通的结束信号（会卡死）。
 - 量到的（M4，示例 1920×1080、120 帧）：9.7 秒，约 81 ms 一帧；显卡在画（ANGLE Metal），不是软件渲染。
 - 浏览器与 ffmpeg 用机器上已有的，不下载；直接说 DevTools 协议，没有别的依赖。
+
+光学拆解样片（本机 M4，1280×720，96 帧）逐帧交替测量普通与快速 PNG 截图，像素一致。本机传输量从 32.8 MB 增至 66.8 MB，绘制加截图的中位耗时从 108 ms 降至 69 ms。完整导出从 11.1 秒降至 6.6 秒，前后视频解码出的帧相同。此处只测离线渲染，不代表实时预览帧率。
 
 ## 6. 还没做的
 
