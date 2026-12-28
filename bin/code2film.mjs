@@ -19,7 +19,8 @@ const usage = `code2film preview <scene.html> [--port=4400] [--no-open]
     the scene in a browser: play it, step through it, pick its objects
 code2film render <scene.html> -o <file.mp4> [--crf=16]
     the scene as a video file (H.264)
-code2film check <scene.html> [--json]
+code2film check <scene.html> [--frames=12,48] [--json]
+    also check each listed zero-based frame and its immediate neighbours
     is it a function of its time: no errors, the same frame the same picture
     in any order, a first frame with a picture, how long a frame takes
 code2film model <file.model | -> -o <file.glb> [--preview=<file.png>] [--json]
@@ -60,7 +61,9 @@ try {
     const a = action(rest[1])
     console.log(JSON.stringify({ ...a, dir: undefined }, null, 2))
   } else if (command === 'check' && file) {
-    const r = await check(file, { browser: option('browser') })
+    const frames = option('frames')?.split(',') ?? []
+    if (flags.has('--frames') || frames.some(f => !/^\d+$/.test(f))) throw new Error('expected --frames=12,48 (zero-based)')
+    const r = await check(file, { browser: option('browser'), frames: frames.map(Number) })
     if (flags.has('--json')) console.log(JSON.stringify(r, null, 2))
     else {
       console.log(verdict(r))

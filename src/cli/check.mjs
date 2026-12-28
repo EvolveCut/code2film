@@ -18,7 +18,7 @@ const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 1
 // Up to n frames spread over the film, the first and the last among them
 const spread = (frames, n) => [...new Set(Array.from({ length: Math.min(n, frames) }, (_, i) => Math.round((i * (frames - 1)) / Math.max(1, Math.min(n, frames) - 1))))]
 
-export async function check(file, { browser, samples = 8 } = {}) {
+export async function check(file, { browser, samples = 8, frames = [] } = {}) {
   const server = await serve(file)
   const problems = []
   const problem = (level, check, message) => problems.push({ level, check, message })
@@ -26,7 +26,12 @@ export async function check(file, { browser, samples = 8 } = {}) {
   try {
     scene = await openScene(server.url, { browser })
     const { film } = scene
-    const which = spread(film.frames, samples)
+    const selected = new Set(spread(film.frames, samples))
+    for (const f of frames) {
+      if (!Number.isInteger(f) || f < 0 || f >= film.frames) throw new Error('frame out of range: ' + f)
+      for (let n = Math.max(0, f - 1); n <= Math.min(f + 1, film.frames - 1); n++) selected.add(n)
+    }
+    const which = [...selected].sort((a, b) => a - b)
     const seen = new Map(which.map(f => [f, []]))
     const times = []
     let first = null
