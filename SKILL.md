@@ -1,6 +1,6 @@
 ---
 name: code2film
-description: How to build deterministic 3D previs/blockout scenes and watertight .glb props/architectural sets with code2film: modeling with `code2film model`, loading .glb sets via `stage.load`, animating figures with `acts.js` and objects with `keys.js`, camera shots in `scene.json`, and verifying determinism with `code2film check` and `render`.
+description: "Create seekable Canvas animations, timed explainers and deterministic 3D previs/blockout scenes and watertight .glb props/architectural sets with code2film: modeling with `code2film model`, loading .glb sets via `stage.load`, animating figures with `acts.js` and objects with `keys.js`, camera shots in `scene.json`, and verifying determinism with `code2film check` and `render`."
 ---
 
 # code2film — Deterministic 3D Scenes & `.glb` Modeling
@@ -58,6 +58,14 @@ export function draw(t, ctx) {
 ```
 
 Never read `Date.now`, `performance.now`, `setTimeout`, or `requestAnimationFrame` inside `scene.html`.
+
+### Timing a demonstration
+
+For an explainer or a parts breakdown, start with the visible change, its landing time and what must stay clear. Keep one table for the labels, timing and motion. See [shot design](docs/Shot-design.md) for a [Canvas walkthrough](examples/approval/scene.html) and a [Three.js camera move](examples/optics/scene.html).
+
+Import `sequence` and `progress` from `code2film/motion.js`. Start a sequence with a state at zero. Give each following row an `at` and a `hit` in seconds, or omit `hit` to cut. Read `steps.at(t)` on every draw. Set `film.marks` to `steps.marks` so `check` includes the approach, landing and neighboring frames.
+
+Inspect the actual frames for collisions, clipped text and legibility at the intended viewing size. After changing a shot, check the same times and its boundaries again. Repeatable pixels alone cannot tell you whether a viewer can follow the action.
 
 ## 3. Actions, Check & Render
 

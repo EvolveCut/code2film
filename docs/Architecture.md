@@ -35,6 +35,7 @@ bin/code2film.mjs            src/preview/                    src/browser/
 | `src/browser/ik.js` | `code2film/ik.js`。四肢两节 IK（`reach`），够不着就伸直；`point`、`turnTo` 给重定向用 |
 | `src/browser/mocap.js` | `code2film/mocap.js`。动捕重定向：BVH 或 glTF 的一段动作套到人偶上（TECH §8.8）；`action(名字, 人偶)` 取动作包里的动作。姿态只由问的时间定，不留状态 |
 | `src/browser/acts.js` | `code2film/acts.js`。人做什么、机位、变速即数据（§3.5 `acts`、`mounts`、`speed`）：`cast` 在 setup 里装好，给回 `perform(t)`，draw 里最先调它。登记在通用层，宿主经 `objects().acts` 拿到算好时间的动作；也交出每一刻量得到的毛病（TECH §9）。拿起时手离物体太远、时刻找不到，抛出说清楚的错 |
+| `src/browser/motion.js` | 单段进度与状态序列。按秒取任意时刻，复用 keys.js 的曲线。场景通过 film.marks 把采样时间交给 check |
 | `src/browser/keys.js` | 物体的关键帧（§3.5 `objects`），由 `perform(t)` 每帧最先摆 |
 | `src/browser/shots.js` | `code2film/shots.js`。相机即数据（§3.5 `shots`）：`shoot(stage, shots, t)` 把相机放到 t 时该在的地方 |
 | `src/cli/serve.mjs` | 只听 `127.0.0.1` 的小服务（路径表在文件开头）：场景的页面与内联模块、文件变化的通知、场景的数据、运行时与 three.js、动作包里的动作（只出包的 `motion/`）、预览页、场景所在文件夹的文件。每一处都不出自己的文件夹 |

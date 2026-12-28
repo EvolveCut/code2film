@@ -18,6 +18,7 @@
     "bin",
     "src",
     "examples",
+    "docs/Shot-design.md",
     "SKILL.md"
   ],
   "dependencies": {
