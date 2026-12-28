@@ -5,7 +5,7 @@
 //   import { shoot } from 'code2film/shots.js'
 //   shoot(s, ctx.data.shots, t)        // s: the stage
 //
-// A key: { at, eye, look, fov, fit, frame, focus, blur, by, in, cut, stop, arc, roll, shake, take }
+// A key: { at, eye, look, fov, fit, frame, focus, blur, by, in, cut, stop, ease, arc, roll, shake, take }
 //   at    seconds
 //   eye   where the camera stands [x, y, z], in metres
 //   focus what is in focus: an object's id, or a distance in metres (none: what it looks at)
@@ -23,6 +23,9 @@
 //         and up + (room ahead, the thirds at ±0.17): the camera turned so
 //   cut   true: the camera jumps here; else it moves here from the key before
 //   stop  true: the camera comes to rest at this key before it goes on
+//   ease  timing to the next key: linear, smooth, in, out or hold. Omit
+//         for a continuous spline. Explicit timing interpolates endpoints
+//         directly, without adding a second ease from the spline.
 //   arc   true: from the key before to this one the eye goes round what it looks at, the
 //         shorter way; degrees: that far round (seen from above, + is anticlockwise)
 //   roll  degrees the camera leans about its line of sight (a Dutch angle)
@@ -41,6 +44,7 @@
 // The preview writes them (Key here).
 
 import * as THREE from 'three'
+import { ease } from './keys.js'
 
 // The slopes of a curve through values ys at times ts that never goes past them: at the
 // ends and where told to rest, none; where the values turn back or stay, none
@@ -60,7 +64,6 @@ function hermite(ts, ys, ms, i, t) {
   const h = ts[i + 1] - ts[i], s = (t - ts[i]) / h, s2 = s * s, s3 = s2 * s
   return (2 * s3 - 3 * s2 + 1) * ys[i] + (s3 - 2 * s2 + s) * h * ms[i] + (-2 * s3 + 3 * s2) * ys[i + 1] + (s3 - s2) * h * ms[i + 1]
 }
-const curve = (ts, ys, rest, i, t) => hermite(ts, ys, slopes(ts, ys, rest), i, t)
 
 // A hand's wobble at t, -1…1: sines a few times a second whose rates never line up
 const TAU = Math.PI * 2
@@ -175,9 +178,15 @@ export function shoot(stage, shots, t) {
   let v = stand(keys[i])
   if (keys[i].take?.turns?.length) v = taken(keys[i], v, t)
   else if (i + 1 < keys.length && keys[i + 1].at > keys[i].at) {
-    const at = Math.min(t, keys[i + 1].at)
+    const at = Math.max(keys[i].at, Math.min(t, keys[i + 1].at))
     const ts = keys.map(k => k.at), all = keys.map(stand), rest = keys.map(k => !!k.stop)
-    const along = (pick, n) => Array.from({ length: n }, (_, j) => curve(ts, all.map(a => pick(a)[j]), rest, i, at))
+    const u = (at - ts[i]) / (ts[i + 1] - ts[i])
+    const timing = keys[i].ease
+    const k = timing === undefined ? u : ease(timing, u)
+    const curve = ys => timing === undefined
+      ? hermite(ts, ys, slopes(ts, ys, rest), i, at)
+      : ys[i] + (ys[i + 1] - ys[i]) * k
+    const along = (pick, n) => Array.from({ length: n }, (_, j) => curve(all.map(a => pick(a)[j])))
     const look = new THREE.Vector3(...along(a => a.look.toArray(), 3))
     let eye = new THREE.Vector3(...along(a => a.eye.toArray(), 3))
     const arc = keys[i + 1].arc
@@ -191,11 +200,10 @@ export function shoot(stage, shots, t) {
         step = typeof turn === 'number' ? turn * Math.PI / 180 : step - 2 * Math.PI * Math.round(step / (2 * Math.PI))
         round[j][0] = round[j - 1][0] + step
       }
-      const [angle, far, high] = [0, 1, 2].map(j => curve(ts, round.map(r => r[j]), rest, i, at))
+      const [angle, far, high] = [0, 1, 2].map(j => curve(round.map(r => r[j])))
       eye = new THREE.Vector3(Math.sin(angle) * far, high, Math.cos(angle) * far).add(look)
     }
-    const k = (at - ts[i]) / (ts[i + 1] - ts[i])
-    const on = pick => curve(ts, all.map(pick), rest, i, at)
+    const on = pick => curve(all.map(pick))
     v = { eye, look, up: all[i].up.clone().lerp(all[i + 1].up, k).normalize(), fov: on(a => a.fov), roll: on(a => a.roll), shake: Math.max(0, on(a => a.shake)), frame: [on(a => a.frame[0]), on(a => a.frame[1])], sharp: Math.max(0.1, on(a => a.sharp)), blur: Math.max(0, on(a => a.blur)) }
   }
   const { camera } = stage
