@@ -1,0 +1,53 @@
+<style>
+  #back { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 38%,#374654,#101822 62%,#09111a); }
+  #label { position:absolute; left:6%; top:29%; color:#f3f6fa; font:600 74px/1.02 system-ui; letter-spacing:-3px; }
+  #label small { display:block; font:600 20px monospace; letter-spacing:3px; color:#ffb574; margin-bottom:26px; }
+  #label span { display:block; margin-top:35px; font:400 26px system-ui; letter-spacing:0; color:#cad5de; }
+</style>
+<div id="back"></div><canvas id="lens"></canvas>
+<div id="label"><small>OPTICS / 01</small>Inside<br>the lens<span id="part"></span></div>
+<script type="module">
+import { stage, THREE } from 'code2film'
+export const film = { width:1280, height:720, fps:24, seconds:4 }
+// Name, radius, thickness, surface, metalness, roughness, lift.
+const pieces = [
+  ['Housing',1,.56,0x404a53,.88,.28,0],
+  ['Mount',.94,.15,0xbbc5ce,.9,.21,.38],
+  ['Seal',.91,.05,0xff772a,.55,.24,.65],
+  ['Retainer',.87,.2,0x313c44,.74,.32,1],
+  ['Front element',.71,.09,0x108593,.62,.15,1.38]
+]
+let s, part, layers
+export function setup(ctx) {
+  s = stage(ctx,{canvas:document.getElementById('lens'), fov:31})
+  part = document.getElementById('part')
+  s.scene.add(new THREE.HemisphereLight(0xffffff,0x586479,1.35))
+  const key = new THREE.DirectionalLight(0xffeed7,2.6)
+  key.position.set(4,4,3)
+  s.scene.add(key)
+  let base = -1.24
+  layers = pieces.map(([name,r,h,color,metalness,roughness,lift],i) => {
+    const profile = [[0,-h/2],[r*.97,-h/2],[r,-h*.36],[r,h*.34],[r*.97,h/2],[0,h/2]]
+    if (i>0 && i<4) profile[0][0] = profile[5][0] = .68
+    if (i===4) profile[5][1] += .09
+    const geometry = new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),96)
+    const mesh = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness,side:THREE.DoubleSide}))
+    mesh.name = name
+    s.scene.add(mesh)
+    const y = base+h/2
+    base += h+.005
+    return {mesh,y,lift}
+  })
+}
+export function draw(t) {
+  const x = Math.max(0,Math.min(1,(t-.4)/2.6)), k = x*x*(3-2*x)
+  for (const {mesh,y,lift} of layers) mesh.position.set(0,y+lift*k+.68*(1-k),0)
+  const a = -.38+.64*k
+  s.camera.position.set(6.1*Math.sin(a),3.2,6.1*Math.cos(a))
+  s.camera.lookAt(0,0,0)
+  s.camera.translateX(-1.06)
+  s.focus({distance:6.5-.42*k,blur:.09})
+  part.textContent = k<.5 ? 'Assembled' : 'Five precision parts'
+  s.render()
+}
+</script>

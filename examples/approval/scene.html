@@ -1,0 +1,41 @@
+<canvas id="desk" width="1280" height="720"></canvas>
+<script type="module">
+export const film = { width:1280,height:720,fps:24,seconds:4 }
+const states = ['Draft','In review','Approved']
+const ink = '#1d2141', blue = '#3647de', mint = '#a2efbe'
+let c
+export function setup() { c = document.getElementById('desk').getContext('2d') }
+function box(x,y,w,h,r,color) {
+  c.beginPath(); c.roundRect(x,y,w,h,r); c.fillStyle=color; c.fill()
+}
+function type(text,x,y,px,color) {
+  c.fillStyle=color; c.font='600 '+px+'px system-ui'; c.fillText(text,x,y)
+}
+function ease(x) {
+  x=Math.max(0,Math.min(x,1))
+  return x*x*(3-2*x)
+}
+export function draw(t) {
+  c.reset()
+  const send=ease((t-.45)/.8), approve=ease((t-2)/.8)
+  const phase=Number(send>.5)+Number(approve>.5)
+  box(0,0,1280,720,0,'#e6e6f9')
+  type('REVIEW   /   02',96,100,22,blue)
+  type('One shared decision',94,183,62,ink)
+  box(94,243,1092,360,34,'#fcfcff')
+  for (let i=0;i<3;i++) {
+    const x=140+348*i
+    box(x,293,16,16,8,i===phase?blue:'#d5d6ef')
+    type(states[i],x+30,312,28,i===phase?ink:'#666985')
+    box(x,342,298,3,1,'#e7e7f4')
+  }
+  const x=140+348*(send+approve), y=386-34*Math.sin(Math.PI*(send+approve))**2
+  box(x,y+10,298,138,19,'#e1e3fa')
+  box(x,y,298,138,19,phase===2?mint:blue)
+  const fg=phase===2?ink:'white'
+  type('Launch cut',x+25,y+56,34,fg)
+  type(['Version 03','Sent to team','✓ Ready to publish'][phase],x+25,y+102,24,fg)
+  box(94,650,1092,7,3,'#d2d2ed')
+  box(94,650,1092*ease(t/3.6),7,3,blue)
+}
+</script>
