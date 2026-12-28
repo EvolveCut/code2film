@@ -36,13 +36,21 @@ export const film = { width: 1280, height: 720, fps: 24, seconds: 4, marks: step
 - `smooth` 两端速度为零，`linear` 匀速，`in` 加速，`out` 减速，`hold` 到下一键才换值。跟随物体时这些值仍按当前物体位置求解。切镜用 `cut`，手持记录按原时间回放。
 - 运行 `node bin/code2film.mjs check examples/optics/scene.html --frames=10,41,72` 检查运动起止和中间帧。
 
+### 从立体拆解切到平面标注
+
+[diagram](../examples/optics/diagram.html) 可单独渲染，也可接在拆解镜头之后。保持五层的顺序、色彩和中心轴。左侧标签固定，右侧轮廓和对应编号一起亮起。前片、密封圈、外壳依次停留，另外两层只在移动中经过。
+
+- 修改 parts 调整截面、标签与金属渐变。编号从上到下，scan 的 part 从 0 起算。
+- 修改 scan 的 at、hit 调整强调节奏。film.marks 直接取自 scan，检查时包含移动中点及落点附近帧。
+- 执行 `node bin/code2film.mjs check examples/optics/diagram.html --json`。该镜头为 6 秒、144 帧。接在拆解之后时，对比前镜最后一帧与本镜首帧，检查各层有没有换位、引线是否压住标签。
+
 ## 软件审批演示
 
 编辑 [approval](../examples/approval/scene.html) 的 states 表，调整 label、detail、at 和 hit。固定镜头与三列位置，用同一张卡片说明状态流转。移动中轻微上提，落点停止，状态由文字和颜色共同表达。卡片离开后底栏保持可见。长译文先换行或缩短，避免压扁文字。界面用平面色块，状态字不加景深或运动模糊。
 
 ## 本地复查
 
-在仓库根目录运行，两个场景均为 1280×720、24 fps、96 帧。替换路径中的 optics 即可查看 approval。
+在仓库根目录运行，拆解和审批场景均为 1280×720、24 fps、96 帧。替换路径中的 optics 即可查看 approval。
 
 ```sh
 node bin/code2film.mjs preview examples/optics/scene.html

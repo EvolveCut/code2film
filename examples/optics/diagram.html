@@ -1,0 +1,80 @@
+<canvas id="diagram" width="1280" height="720" style="width:100%;height:100%"></canvas>
+<script type="module">
+import { sequence } from 'code2film/motion.js'
+const parts = [
+  {name:'Front element', y:148, r:148, h:16, colors:['#125465','#7df4ee','#048893','#143e50']},
+  {name:'Retainer', y:246, r:177, h:29, colors:['#141c25','#556471','#222d39','#10161e']},
+  {name:'Seal', y:342, r:182, h:10, colors:['#ae4d22','#ffd59d','#fc762d','#b2491a']},
+  {name:'Mount', y:424, r:184, h:26, colors:['#455260','#f0f5fa','#75808e','#36424e']},
+  {name:'Housing', y:535, r:190, h:76, colors:['#101721','#566474','#253342','#0a1119']}
+]
+const scan = sequence([{at:0,part:0},{at:1.5,hit:2.25,part:2},{at:3.5,hit:4.25,part:4}])
+export const film = {width:1280,height:720,fps:24,seconds:6,marks:scan.marks}
+let c
+export function setup() { c = document.getElementById('diagram').getContext('2d') }
+function oval(r,y) {
+  c.moveTo(r,y)
+  c.ellipse(0,y,r,r*.256,0,0,Math.PI*2)
+}
+function stroke(color,width=1) {
+  c.strokeStyle=color; c.lineWidth=width; c.stroke()
+}
+function component({r,h,colors,y},i,weight) {
+  c.save()
+  c.translate(835,y)
+  const finish=c.createLinearGradient(-r,0,r,0)
+  colors.forEach((color,j)=>finish.addColorStop([0,.23,.78,1][j],color))
+  c.beginPath()
+  c.ellipse(0,h,r,r*.256,0,0,Math.PI)
+  c.ellipse(0,0,r,r*.256,0,Math.PI,0,true)
+  c.closePath(); c.fillStyle=finish; c.fill()
+  stroke('#c6dbeb70')
+  if(i===4) {
+    c.fillStyle='#040a1290'
+    for(let x=-r+2;x<r;x+=5) {
+      const base=.256*Math.sqrt(r*r-x*x)
+      c.fillRect(x,base+10,2,h-21)
+    }
+  }
+  c.beginPath(); oval(r,0)
+  if(i>0) oval(i===4?118:133,0)
+  c.fillStyle=finish; c.fill('evenodd')
+  stroke('#e5f6ff99',1.4)
+  c.beginPath(); oval(r-6,0); stroke('#ffffff60')
+  if(i===0) {
+    c.beginPath(); c.ellipse(0,0,r-14,(r-14)*.256,0,3.5,4.9)
+    stroke('#e0ffffbf',3)
+  }
+  c.globalAlpha=weight
+  c.beginPath(); oval(r+16,0); stroke('#ffb574',2)
+  c.restore()
+}
+export function draw(t) {
+  c.reset()
+  const {from,to,u}=scan.at(t)
+  const focus=from.part+(to.part-from.part)*u
+  const bg=c.createRadialGradient(835,300,0,835,300,670)
+  bg.addColorStop(0,'#31404e'); bg.addColorStop(1,'#09111a')
+  c.fillStyle=bg; c.fillRect(0,0,1280,720)
+  c.fillStyle='#ffb574'; c.font='600 20px monospace'; c.letterSpacing='3px'
+  c.fillText('OPTICS / 02',77,93)
+  c.letterSpacing='0px'
+  c.setLineDash([4,7])
+  c.beginPath(); c.moveTo(835,48); c.lineTo(835,678); stroke('#96adc270')
+  c.setLineDash([])
+  for(let i=parts.length-1;i>=0;i--) {
+    const part=parts[i], weight=Math.max(0,1-Math.abs(i-focus))
+    component(part,i,weight)
+    c.globalAlpha=.48+.52*weight
+    c.font='20px monospace'; c.fillStyle='#ffb574'
+    c.fillText('0'+(i+1),77,part.y+9)
+    c.font='500 34px system-ui'; c.fillStyle='#f3f6fa'
+    c.fillText(part.name,137,part.y+11)
+    const end=835-part.r-16
+    c.beginPath(); c.moveTo(420,part.y); c.lineTo(end,part.y); stroke('#a5beda',1)
+    c.globalAlpha=weight
+    c.beginPath(); c.arc(end,part.y,5,0,2*Math.PI); c.fillStyle='#ffb574'; c.fill()
+    c.globalAlpha=1
+  }
+}
+</script>
