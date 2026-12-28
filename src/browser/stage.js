@@ -243,7 +243,12 @@ export function stage(ctx, { canvas, fov = 35, near = 0.1, far = 200, light = 's
     if (passOf() === 'depth') return renderDepth(c)
     if (!lens || c !== camera) return renderer.render(scene, c)
     if (!passes) {
-      const target = () => new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: 4 })
+      // Only geometry needs multisampling. Bokeh draws its own depth;
+      // the full-screen colour conversion has no edges or depth to resolve.
+      const drawn = new THREE.WebGLRenderTarget(width, height, {
+        type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false, storeMultisampledDepthBuffer: false
+      })
+      const shown = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, depthBuffer: false })
       const bokeh = new BokehPass(scene, camera, {}), out = new OutputPass()
       // Its alpha blurred as its colour is, not made solid: what the scene leaves clear (the sky
       // over a ground the clip paints behind it) stays clear
@@ -252,7 +257,7 @@ export function stage(ctx, { canvas, fov = 35, near = 0.1, far = 200, light = 's
       bokeh.setSize(width, height)
       out.setSize(width, height)
       bokeh.renderToScreen = true
-      passes = { drawn: target(), shown: target(), bokeh, out }
+      passes = { drawn, shown, bokeh, out }
     }
     const { drawn, shown, bokeh, out } = passes
     bokeh.uniforms.focus.value = lens.distance
