@@ -27,7 +27,14 @@ export async function check(file, { browser, samples = 8, frames = [] } = {}) {
     scene = await openScene(server.url, { browser })
     const { film } = scene
     const selected = new Set(spread(film.frames, samples))
-    for (const f of frames) {
+    const marks = film.marks ?? []
+    if (!Array.isArray(marks)) throw new Error('film.marks must be an array of seconds')
+    const cues = marks.map(t => {
+      if (!Number.isFinite(t) || t < 0 || t > film.seconds) throw new Error('film mark out of range: ' + t)
+      // The first frame at or after a cue, including a hold at the film end.
+      return Math.min(film.frames - 1, Math.ceil(t * film.fps - 1e-9))
+    })
+    for (const f of [...frames, ...cues]) {
       if (!Number.isInteger(f) || f < 0 || f >= film.frames) throw new Error('frame out of range: ' + f)
       for (let n = Math.max(0, f - 1); n <= Math.min(f + 1, film.frames - 1); n++) selected.add(n)
     }

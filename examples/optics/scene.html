@@ -9,8 +9,7 @@
 <script type="module">
 import { stage, THREE } from 'code2film'
 import { shoot } from 'code2film/shots.js'
-import { ease } from 'code2film/keys.js'
-export const film = { width:1280, height:720, fps:24, seconds:4 }
+import { progress } from 'code2film/motion.js'
 // Name, radius, thickness, surface, metalness, roughness, lift.
 const pieces = [
   ['Housing',1,.56,0x404a53,.88,.28,0],
@@ -24,6 +23,7 @@ const view = (at, angle, focus) => ({
   frame:[.15,0], focus, blur:.09
 })
 const shots = [{...view(.4,-.38,6.5),ease:'smooth'}, {...view(3,.26,6.08),arc:true}]
+export const film = { width:1280, height:720, fps:24, seconds:4, marks:shots.map(k=>k.at) }
 let s, part, layers
 export function setup(ctx) {
   s = stage(ctx,{canvas:document.getElementById('lens'), fov:31})
@@ -48,7 +48,7 @@ export function setup(ctx) {
 }
 export function draw(t) {
   const [start,end] = shots
-  const k = ease(start.ease,(t-start.at)/(end.at-start.at))
+  const k = progress(t,start.at,end.at,start.ease)
   for (const {mesh,y,lift} of layers) mesh.position.set(0,y+lift*k+.68*(1-k),0)
   shoot(s,shots,t)
   part.textContent = k<.5 ? 'Assembled' : 'Five precision parts'

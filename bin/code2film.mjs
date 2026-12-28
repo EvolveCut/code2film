@@ -20,7 +20,7 @@ const usage = `code2film preview <scene.html> [--port=4400] [--no-open]
 code2film render <scene.html> -o <file.mp4> [--crf=16]
     the scene as a video file (H.264)
 code2film check <scene.html> [--frames=12,48] [--json]
-    also check each listed zero-based frame and its immediate neighbours
+    include film.marks (seconds), listed zero-based frames and immediate neighbours
     is it a function of its time: no errors, the same frame the same picture
     in any order, a first frame with a picture, how long a frame takes
 code2film model <file.model | -> -o <file.glb> [--preview=<file.png>] [--json]

@@ -10,12 +10,13 @@
 // size a number or [x, y, z], shown true or false. A value a key leaves out
 // is the one before it; before the first key the object is as the scene's
 // code made it. `ease` is how it goes on to the next key: smooth (the
-// default), linear, in, out, hold (it stays, and is the next key's at its
+// default), smoothstep (cubic), linear, in, out, hold (it stays, and is the next key's at its
 // time), thrown (its place goes as a thing thrown: level at an even speed,
 // up and down under gravity, from this key's place to the next's).
 
 const GRAVITY = 9.81
 const EASES = {
+  smoothstep: u => u * u * (3 - 2 * u),
   smooth: u => u * u * u * (u * (u * 6 - 15) + 10),
   linear: u => u,
   in: u => u * u * u,

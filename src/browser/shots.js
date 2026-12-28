@@ -23,7 +23,7 @@
 //         and up + (room ahead, the thirds at ±0.17): the camera turned so
 //   cut   true: the camera jumps here; else it moves here from the key before
 //   stop  true: the camera comes to rest at this key before it goes on
-//   ease  timing to the next key: linear, smooth, in, out or hold. Omit
+//   ease  timing to the next key: linear, smooth, smoothstep, in, out or hold. Omit
 //         for a continuous spline. Explicit timing interpolates endpoints
 //         directly, without adding a second ease from the spline.
 //   arc   true: from the key before to this one the eye goes round what it looks at, the
