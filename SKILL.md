@@ -12,8 +12,8 @@ Every frame of a `code2film` scene is a pure function of time `t` (`scene.html` 
 Write a `.model` script (`set.model`) and compile it to a watertight manifold `.glb` + optional 4-view PNG preview:
 
 ```bash
-npx code2film model set.model -o set.glb --preview=preview.png
-npx code2film model spec   # full primitive & pipe-op reference
+npx @evolvecut/code2film model set.model -o set.glb --preview=preview.png
+npx @evolvecut/code2film model spec   # full primitive & pipe-op reference
 ```
 
 Key patterns:
@@ -70,7 +70,7 @@ Inspect the actual frames for collisions, clipped text and legibility at the int
 ## 3. Actions, Check & Render
 
 ```bash
-npx code2film actions search "walk forward" --loop --packs=../evolvecut-packs
-npx code2film check scene.html --packs=../evolvecut-packs
-npx code2film render scene.html -o out.mp4 --packs=../evolvecut-packs
+npx @evolvecut/code2film actions search "walk forward" --loop --packs=../evolvecut-packs
+npx @evolvecut/code2film check scene.html --packs=../evolvecut-packs
+npx @evolvecut/code2film render scene.html -o out.mp4 --packs=../evolvecut-packs
 ```

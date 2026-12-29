@@ -8,6 +8,18 @@ however many times, and in whatever order, it is drawn.
 **Status: early.** A scene can be previewed, checked and rendered to a
 video file. Tried on macOS only.
 
+Install the public package or run a command directly with Node.js 22 or later.
+
+```bash
+npm install @evolvecut/code2film
+npx @evolvecut/code2film check scene.html
+```
+
+The command remains `code2film`. Inside scene HTML the renderer still resolves
+`code2film` and `code2film/…` through its import map.
+
+From a source checkout:
+
 ```bash
 npm install
 node bin/code2film.mjs preview examples/orbit/scene.html

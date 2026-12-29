@@ -60,7 +60,7 @@
 - 在没装 EvolveCut 的另一台机器上跑通 `preview`、`check`、`render`。
 - 定浏览器怎么来：现在用机器上已有的，版本不固定；固定一个版本才有跨机器可比的像素。
 - Linux（没有显卡的服务器上是软件渲染，慢多少要量）与 Windows。
-- 发到 npm（`npx code2film …`），建 GitHub 远端。
+- 发到 npm（`npx @evolvecut/code2film …`），建 GitHub 远端。
 
 ## 以后
 
