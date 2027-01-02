@@ -7,16 +7,21 @@ that could have changed. An agent can do this without reading the entire scene.
 [Watch the example and compare frameworks](https://evolvecut.app/code2film/) ·
 [Agent guide](SKILL.md) · [Examples](examples/) · [Apache-2.0](LICENSE)
 
-## Run the source version
+## Get started
 
-The examples below target **main**. The published
-[`@evolvecut/code2film` 0.2.1](https://www.npmjs.com/package/@evolvecut/code2film)
-predates `inspect`, `edit` and `check --changed`.
+Install [@evolvecut/code2film](https://www.npmjs.com/package/@evolvecut/code2film) or run the CLI directly. Version 0.3.0 adds structured elements, responsive grids, revision-checked edits and targeted frame checks.
+
+```sh
+npm install @evolvecut/code2film@0.3.0
+npx code2film preview node_modules/@evolvecut/code2film/examples/weekly/scene.html
+```
 
 Use Node.js 22 or newer and a local Chrome, Chromium or Edge. MP4 export
 also requires FFmpeg with libx264. No model account or API key is required
 for local preview, checks or rendering. Only run scenes you trust. They
 contain executable JavaScript.
+
+To work from a source checkout instead, run the following commands.
 
 ```sh
 git clone https://github.com/EvolveCut/code2film.git
@@ -83,7 +88,7 @@ reasoning. They measure tool traffic, not end-to-end cost. See
 
 ## code2film, HyperFrames and Remotion
 
-| Workflow | code2film (main) | [HyperFrames](https://github.com/heygen-com/hyperframes) | [Remotion](https://www.remotion.dev/docs/) |
+| Workflow | code2film 0.3.0 | [HyperFrames](https://github.com/heygen-com/hyperframes) | [Remotion](https://www.remotion.dev/docs/) |
 | --- | --- | --- | --- |
 | Authoring | HTML module plus optional JSON elements | HTML compositions, CSS and JavaScript | React components and compositions |
 | Timing | Seconds, beats, keyframes and `draw(t, ctx)` | [Timed HTML clips and seekable timelines](https://hyperframes.heygen.com/help) | [`useCurrentFrame()`](https://www.remotion.dev/docs/use-current-frame) and sequences |
