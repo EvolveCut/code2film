@@ -1,11 +1,22 @@
 ---
 name: code2film
-description: "Create seekable Canvas animations, timed explainers and deterministic 3D previs/blockout scenes and watertight .glb props/architectural sets with code2film: modeling with `code2film model`, loading .glb sets via `stage.load`, animating figures with `acts.js` and objects with `keys.js`, camera shots in `scene.json`, and verifying determinism with `code2film check` and `render`."
+description: "Create seekable Canvas animations, timed explainers and deterministic 3D product shots, previs/blockout scenes and watertight .glb props/architectural sets with code2film: modeling with `code2film model`, loading .glb sets via `stage.load`, animating figures with `acts.js` and objects with `keys.js`, camera shots in `scene.json`, and verifying determinism with `code2film check` and `render`."
 ---
 
 # code2film — Deterministic 3D Scenes & `.glb` Modeling
 
 Every frame of a `code2film` scene is a pure function of time `t` (`scene.html` + `scene.json`), using right-handed **Y-up**, **metres**, **floor at `y = 0`**, **front `+z`**.
+
+## Product shots
+
+Start from `examples/product/scene.html`. Import helpers from `code2film/product.js`.
+Create the stage with `light: 'none', near: .005`, then call `softboxes(stage)` once.
+Its return value releases the environment when replacing it. Rotate the reflections
+with `stage.scene.environmentRotation.y` in draw.
+
+- `beverageCan({map, random: ctx.rng(7), drops: 3000})` returns a centred 58 × 145 mm group. Use an sRGB full-wrap texture about 1.28 times as wide as high. Centre the front artwork horizontally and keep text off the tapered ends. Set drops to zero for a dry can.
+- `turned([[radius,y], ...], material)` revolves a bottom-to-top profile in metres. The texture seam faces −Z. Height determines vertical UVs.
+- `condensation({radius, height, random: ctx.rng(8), count: 1800})` covers a cylindrical section centred on local Y=0. Translate it to the straight wall of an opaque package. Refraction samples the rendered background. Use a separate seeded stream per object.
 
 ## 1. Build Static Props & Architectural Sets (`code2film model`)
 

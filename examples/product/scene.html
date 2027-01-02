@@ -1,0 +1,39 @@
+<script type="module">
+import { stage, THREE } from 'code2film'
+import { softboxes, beverageCan } from 'code2film/product.js'
+
+export const film = { width: 720, height: 900, fps: 30, seconds: 3 }
+let studio, can
+
+export function setup(ctx) {
+  studio = stage(ctx, { light: 'none', near: .005, fov: 30 })
+  studio.scene.background = new THREE.Color('#ece5ff')
+  softboxes(studio)
+  const art = document.createElement('canvas')
+  art.width = 2048
+  art.height = 1600
+  const g = art.getContext('2d')
+  g.fillStyle = '#99ee68'
+  g.fillRect(0, 0, art.width, art.height)
+  g.translate(1024, 800)
+  g.rotate(-Math.PI / 2)
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.font = '900 450px sans-serif'
+  g.fillStyle = '#192036'
+  g.fillText('LIME', 0, 0, 1170)
+  const map = new THREE.CanvasTexture(art)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  can = beverageCan({ map, random: ctx.rng(7) })
+  can.name = 'lime'
+  studio.scene.add(can)
+}
+
+export function draw(t) {
+  const k = .5 - .5 * Math.cos(Math.PI * t / film.seconds)
+  studio.camera.position.z = .12 + .26 * k
+  can.rotation.set(.3 - .45*k, -.7 + .8*k, -1.2 + 1.4*k, 'ZXY')
+  studio.render()
+}
+</script>
