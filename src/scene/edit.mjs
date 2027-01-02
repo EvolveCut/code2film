@@ -143,14 +143,14 @@ export function editScene(source, ops) {
   }
   for (const [i, op] of structuredClone(ops).entries()) {
     try {
-      if (object(op) && Object.hasOwn(op, 'id')) {
-        editElement(data, op)
-        changed.add(op.id)
+      if (object(op) && ['id', 'add', 'remove'].some(k => Object.hasOwn(op, k))) {
+        changed.add(editElement(data, op))
       } else if (object(op) && Object.hasOwn(op, 'layout')) {
         const g = data.layouts?.find(group => group.id === op.layout)
         if (!g || typeof op.layout !== 'string' || !object(op.set) || Object.keys(op).some(k => k !== 'layout' && k !== 'set')) throw new Error('Expected {layout,set}')
+        for (const id of g.ids) changed.add(id)
         for (const [key, value] of Object.entries(op.set)) {
-          if (!['weights','axis','gap','x','y','w','h','safe','avoid','avoidBand','align'].includes(key)) throw new Error('Unknown layout field ' + key)
+          if (!['ids', 'weights', 'axis', 'gap', 'x', 'y', 'w', 'h', 'safe', 'avoid', 'avoidBand', 'align'].includes(key)) throw new Error('Unknown layout field ' + key)
           if (value === null) delete g[key]
           else g[key] = value
         }
@@ -164,14 +164,32 @@ export function editScene(source, ops) {
   const result = {}
   if (changed.size) {
     const intervals = []
-    elements(data)
-    for (const g of data.layouts ?? []) {
-      if ([...g.ids, ...(g.avoid ?? [])].some(id => changed.has(id))) for (const id of g.ids) changed.add(id)
+    const before = elements(source), after = elements(data)
+    // Insertion/removal changes implicit stagger times, even for elements
+    // with no explicit dependency on the edited ID.
+    const previous = new Map(before.map(r => [r.e.id, r.from]))
+    for (const { e, from } of after) if (previous.get(e.id) !== from) changed.add(e.id)
+    const dependents = new Map()
+    function link(id, target) {
+      if (id === undefined) return
+      if (!dependents.has(id)) dependents.set(id, new Set())
+      dependents.get(id).add(target)
     }
     for (const scene of [source, data]) {
-      for (const { e, from, to, obstacles } of elements(scene)) {
-        if (!changed.has(e.id) && !changed.has(e.follow) && !changed.has(e.after) && !obstacles.some(id => changed.has(id))) continue
-        changed.add(e.id)
+      for (const g of scene.layouts ?? []) {
+        // One shared hub avoids a quadratic graph for large layout groups.
+        for (const id of [...g.ids, ...(g.avoid ?? [])]) link(id, g.ids[0])
+        for (const id of g.ids) link(g.ids[0], id)
+      }
+    }
+    for (const { e, obstacles } of [...before, ...after]) {
+      for (const id of [e.follow, e.after, ...obstacles]) link(id, e.id)
+    }
+    // Set iteration also visits IDs added by earlier iterations.
+    for (const id of changed) for (const target of dependents.get(id) ?? []) changed.add(target)
+    for (const rows of [before, after]) {
+      for (const { e, from, to } of rows) {
+        if (!changed.has(e.id)) continue
         intervals.push([from, to])
         times.add(from)
         if (e.effect) times.add(Math.min(to, from + (e.duration ?? 1)))

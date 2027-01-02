@@ -28,6 +28,7 @@ code2film inspect <scene.html> [--track=shots|acts|objects/<id>] [--range=2,4] [
     and returns [track,index,clipSecond,row]. linked counts nonnumeric starts skipped.
 code2film edit <scene.html> [--dry-run]
     stdin {"rev":"...","ops":[["shots",2,{"fov":35}],["acts",1,0,{"from":2,"look":"hero"}]]}
+    {"add":{"id":"unit","text":"km"},"before":"title"} inserts, {"remove":"unit"} removes
     {"layout":"pair","set":{"weights":[2,1]}} edits a named grid
     {"id":"title","set":{"text":"Hello","color":"#fff"}} patches one element
     [track,index,patch] (null removes field) or [track,index,deleteCount,...rows]

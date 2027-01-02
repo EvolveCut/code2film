@@ -99,6 +99,23 @@ export function elements(data) {
 }
 
 export function editElement(data, op) {
+  if (!Array.isArray(data.elements)) throw new Error('Expected an elements track')
+  const rows = data.elements
+  if (Object.hasOwn(op, 'add')) {
+    if (!record(op.add) || Object.keys(op).some(k => !['add', 'before'].includes(k))) throw new Error('Expected {add:{id,...},before?}')
+    if (rows.some(e => e.id === op.add.id)) throw new Error('Duplicate element: ' + op.add.id)
+    const at = op.before === undefined ? rows.length : rows.findIndex(e => e.id === op.before)
+    if (at < 0) throw new Error('Missing insertion anchor: ' + op.before)
+    rows.splice(at, 0, op.add)
+    return op.add.id
+  }
+  if (Object.hasOwn(op, 'remove')) {
+    if (Object.keys(op).length !== 1) throw new Error('Expected {remove:id}')
+    const at = rows.findIndex(e => e.id === op.remove)
+    if (at < 0) throw new Error('Unknown element: ' + op.remove)
+    rows.splice(at, 1)
+    return op.remove
+  }
   const { id, set } = op
   if (Object.keys(op).some(k => !['id', 'set'].includes(k)) || !record(set) || 'id' in set) throw new Error('Expected {id,set} with stable id')
   const i = data.elements?.findIndex(e => e.id === id) ?? -1
@@ -106,4 +123,5 @@ export function editElement(data, op) {
   const next = { ...data.elements[i], ...set }
   for (const [k, v] of Object.entries(set)) if (v === null) delete next[k]
   data.elements[i] = next
+  return id
 }
