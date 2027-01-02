@@ -211,34 +211,39 @@ function selection(list, name) {
 
 export function inspectScene(data, { select, start = 0, count = 8, range, ids, fields } = {}) {
   const wanted = selection(ids, 'IDs'), columns = selection(fields, 'fields')
-  if (wanted || columns) {
-    select ??= 'elements'
-    if (typeof select !== 'string' || (select !== 'elements' && !select.startsWith('elements/'))) throw new Error('ids and fields are for elements')
-    if (wanted && select !== 'elements') throw new Error('Choose ids or one element track')
-  }
+  if (wanted || columns) select ??= 'elements'
   if (select !== undefined && typeof select !== 'string') throw new Error('Expected track name')
   if (!index(start) || !index(count)) throw new Error('Invalid slice')
-  if (select === 'layouts' || select?.startsWith('layouts/')) {
-    if (range) throw new Error('Layouts are defined for the whole scene')
-    const rows = (data.layouts ?? []).filter(g => select === 'layouts' || g.id === select.slice(8))
-    return { length: rows.length, start, rows: rows.slice(start, start + count) }
-  }
-  if (select === 'elements' || select?.startsWith('elements/') || (select === undefined && range && data.elements && !tracks(data).length)) {
-    if (range !== undefined) validateRange(range)
-    const all = elements(data)
-    if (wanted) {
-      const known = new Set(all.map(r => r.e.id))
-      for (const id of wanted) if (!known.has(id)) throw new Error('Unknown element: ' + id)
+  const layouts = select === 'layouts' || select?.startsWith('layouts/')
+  const items = select === 'elements' || select?.startsWith('elements/') || (select === undefined && range && data.elements && !tracks(data).length)
+  if (layouts || items) {
+    const group = layouts ? 'layouts' : 'elements'
+    if (range !== undefined) {
+      if (layouts) throw new Error('Layouts are defined for the whole scene')
+      validateRange(range)
     }
-    const rows = all.filter(({ e, from, to }) =>
-      (select === 'elements' || e.id === select.slice(9)) && (!wanted || wanted.has(e.id)) &&
-      (!range || (from < range[1] && to > range[0]))).sort((a, b) => a.i - b.i)
-    const project = ({ e }) => {
-      if (!columns) return e
-      return Object.fromEntries(Object.entries(e).filter(([k]) => k === 'id' || columns.has(k)))
+    if (select && select !== group && wanted) throw new Error('Choose ids or one named track')
+    const id = select?.slice(group.length + 1)
+    let rows = data.layouts ?? []
+    if (items) {
+      const all = elements(data)
+      if (wanted) {
+        const known = new Set(all.map(r => r.e.id))
+        for (const key of wanted) if (!known.has(key)) throw new Error('Unknown element: ' + key)
+      }
+      rows = all.filter(({ from, to }) => !range || (from < range[1] && to > range[0])).sort((a, b) => a.i - b.i).map(r => r.e)
+    } else if (wanted) {
+      const known = new Set(rows.map(r => r.id))
+      for (const key of wanted) if (!known.has(key)) throw new Error('Unknown layout: ' + key)
+    }
+    rows = rows.filter(row => (!id || row.id === id) && (!wanted || wanted.has(row.id)))
+    const project = row => {
+      if (!columns) return row
+      return Object.fromEntries(Object.entries(row).filter(([k]) => k === 'id' || columns.has(k)))
     }
     return { length: rows.length, start, rows: rows.slice(start, start + count).map(project) }
   }
+  if (wanted || columns) throw new Error('Use ids and fields on elements or layouts')
   if (range !== undefined) {
     const rows = []
     let length = 0
