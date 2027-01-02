@@ -1,6 +1,6 @@
 // One data-driven layer. Also usable alongside hand-authored draw functions.
 import { accent } from './accents.js'
-import { arrange, place } from './shared/layout.js'
+import { arrange, place, planLabels } from './shared/layout.js'
 import { elements } from './shared/elements.js'
 import { progress } from './motion.js'
 
@@ -71,19 +71,21 @@ export function composition(ctx) {
       row.effect = accent(row.node, row.e)
     }
     arrange(rows, data.layouts ?? [], ctx)
+    planLabels(rows, ctx)
     source = data
   }
   mount(ctx.data)
   return t => {
     if (source !== ctx.data) mount(ctx.data)
     const poses = new Map()
-    for (const { e, from, to, node, origin, obstacles, effect } of rows) {
+    for (const row of rows) {
+      const { e, from, to, node, origin, effect } = row
       effect?.(Math.max(0, t - from))
       const p = pose(e, Math.max(0, t - from), Math.max(0, to - t))
       if (origin) { p.x += origin[0]; p.y += origin[1] }
       const parent = poses.get(e.follow)
       if (parent) { p.x += parent.x; p.y += parent.y }
-      place({ e, node, obstacles }, p, poses, ctx, t >= from && t < to)
+      place(row, p, poses, ctx, t >= from && t < to)
       poses.set(e.id, p)
       node.style.visibility = t >= from && t < to ? 'visible' : 'hidden'
       const x = p.x * width, y = p.y * height

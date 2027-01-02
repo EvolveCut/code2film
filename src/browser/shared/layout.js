@@ -34,6 +34,57 @@ function bounds(width, height, safe, useSafe) {
   return safe ?? { x: width * 0.05, y: height * 0.05, w: width * 0.9, h: height * 0.9 }
 }
 
+// A label must not jump between disconnected pockets as the nearest side
+// changes. Bound each obstacle over the whole label lifetime, then pick
+// one pocket that minimizes the worst detour at either end of the motion.
+function envelope(row, byId, width, height) {
+  const { e, node, origin = [0, 0] } = row
+  const keys = e.keys ?? []
+  const parent = byId.get(e.follow)?.travel
+  const extent = (key, dimension, offset) => {
+    const values = [e[key] ?? 0, ...keys.flatMap(k => k[key] === undefined ? [] : [k[key]])]
+    const extras = [0, e.enter?.[key] ?? 0, e.exit?.[key] ?? 0]
+    return [
+      (offset + Math.min(...values) + Math.min(...extras)) * dimension + (parent?.[key][0] ?? 0),
+      (offset + Math.max(...values) + Math.max(...extras)) * dimension + (parent?.[key][1] ?? 0)
+    ]
+  }
+  const x = extent('x', width, origin[0]), y = extent('y', height, origin[1])
+  const w = parseFloat(node.style.width), h = parseFloat(node.style.height)
+  const scale = Math.max(1, Math.abs(e.scale ?? 1), ...keys.map(k => Math.abs(k.scale ?? 1))) *
+    Math.max(1, Math.abs(e.enter?.scale ?? 1), Math.abs(e.exit?.scale ?? 1))
+  const turns = e.rotate || e.enter?.rotate || e.exit?.rotate || keys.some(k => k.rotate)
+  const bw = (turns ? Math.hypot(w, h) : w) * scale, bh = (turns ? Math.hypot(w, h) : h) * scale
+  return { x, y, bw, bh, box: { x: x[0] + (w - bw) / 2, y: y[0] + (h - bh) / 2, w: x[1] - x[0] + bw, h: y[1] - y[0] + bh } }
+}
+
+export function planLabels(rows, ctx) {
+  if (!rows.some(row => row.obstacles.length || row.e.avoidBand)) return
+  const { width, height } = ctx.stage
+  const byId = new Map(rows.map(r => [r.e.id, r]))
+  for (const row of rows) {
+    const { e, obstacles, from, to } = row
+    const travel = envelope(row, byId, width, height)
+    row.travel = travel
+    if (!obstacles.length && !e.avoidBand) continue
+    const others = obstacles.map(id => byId.get(id)).filter(o => o.to > from && o.from < to).map(o => o.travel.box)
+    if (e.avoidBand && ctx.band) others.push(ctx.band)
+    const area = bounds(width, height, ctx.safe, e.safe)
+    const gap = clearance(e, width, height)
+    let best = Infinity
+    for (const r of spaces(area, others, gap)) {
+      if (r.w < travel.bw || r.h < travel.bh) continue
+      const dx = Math.max(0, r.x - travel.box.x, travel.box.x + travel.box.w - r.x - r.w)
+      const dy = Math.max(0, r.y - travel.box.y, travel.box.y + travel.box.h - r.y - r.h)
+      const cost = dx * dx + dy * dy
+      if (cost < best) { best = cost; row.lane = r }
+    }
+    if (row.lane) row.travel.box = row.lane
+  }
+}
+
+const clearance = (e, width, height) => (e.gap ?? 0.02) * Math.min(width, height) + (e.text ? 1 : 0)
+
 // The nearest permitted translation for a moving label. It depends on
 // this frame only, including when a target has rotated or scaled.
 export function place(row, pose, poses, ctx, visible) {
@@ -50,9 +101,13 @@ export function place(row, pose, poses, ctx, visible) {
   const others = obstacles.map(id => poses.get(id)).filter(p => p.visible).map(p => p.box)
   if (e.avoidBand && ctx.band) others.push(ctx.band)
   const area = bounds(width, height, ctx.safe, e.safe)
-  const gap = (e.gap ?? 0.02) * Math.min(width, height) + (e.text ? 1 : 0)
+  const gap = clearance(e, width, height)
   let distance = Infinity, dx = 0, dy = 0
-  for (const r of spaces(area, others, gap)) {
+  // If an earlier label moves into the lane, recompute for this frame.
+  const lane = row.lane
+  const clear = lane && others.every(b => lane.x >= b.x + b.w + gap - 1e-6 || lane.y >= b.y + b.h + gap - 1e-6 ||
+    lane.x + lane.w <= b.x - gap + 1e-6 || lane.y + lane.h <= b.y - gap + 1e-6)
+  for (const r of clear ? [lane] : spaces(area, others, gap)) {
     if (r.w < bw - 1e-6 || r.h < bh - 1e-6) continue
     const moveX = Math.max(r.x, Math.min(x, r.x + r.w - bw)) - x
     const moveY = Math.max(r.y, Math.min(y, r.y + r.h - bh)) - y
