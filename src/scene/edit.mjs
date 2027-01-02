@@ -87,12 +87,45 @@ function windowRows(data, names, range, visit) {
   return linked
 }
 
-function shift(data, op, names, mark) {
-  if (!Number.isFinite(op.shift) || !op.shift || Object.keys(op).some(k => !['shift', 'range', 'tracks'].includes(k))) {
+// Change clip-time offsets while retaining beat, stagger and after anchors.
+// An end shifted in this batch already moves a dependent start by the
+// requested amount. Only unanchored starts need another offset.
+function shiftElements(data, op, changed) {
+  validateRange(op.range)
+  const [start, end] = op.range
+  const all = elements(data)
+  const wanted = selection(op.ids, 'IDs')
+  if (wanted) {
+    const known = new Set(all.map(r => r.e.id))
+    for (const id of wanted) if (!known.has(id)) throw new Error('Unknown element: ' + id)
+  }
+  const rows = all.filter(r => r.from >= start && r.from < end && (!wanted || wanted.has(r.e.id)))
+  const moved = new Set(rows.map(r => r.e.id))
+  const plus = n => Number((n + op.shift).toFixed(12))
+  for (const { e } of rows) {
+    if (!moved.has(e.after)) {
+      if (e.from !== undefined) e.from = plus(e.from)
+      else e.delay = plus(e.delay ?? 0)
+    }
+    if (e.to !== undefined) e.to = plus(e.to)
+    changed.add(e.id)
+  }
+  return rows.length
+}
+
+function shift(data, op, names, mark, changed) {
+  if (!Number.isFinite(op.shift) || !op.shift || Object.keys(op).some(k => !['shift', 'range', 'tracks', 'ids'].includes(k))) {
     throw new Error('Expected {shift,range,tracks?}')
   }
-  let moved = 0
-  const linked = windowRows(data, op.tracks ?? tracks(data), op.range, (name, i, row, time) => {
+  const defaults = tracks(data)
+  if (data.elements) defaults.push('elements')
+  const selected = op.tracks ?? (op.ids ? ['elements'] : defaults)
+  if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length) throw new Error('Expected distinct tracks')
+  if (op.ids !== undefined && (selected.length !== 1 || selected[0] !== 'elements')) throw new Error('ids selects elements only')
+  let moved = selected.includes('elements') ? shiftElements(data, op, changed) : 0
+  const other = selected.filter(n => n !== 'elements')
+  let linked = 0
+  if (other.length) linked = windowRows(data, other, op.range, (name, i, row, time) => {
     mark(name, row)
     const fields = name === 'acts' ? ['from', 'to'] : ['at']
     for (const field of fields) {
@@ -105,7 +138,7 @@ function shift(data, op, names, mark) {
     names.add(name)
     moved++
   })
-  if (!moved) throw new Error('No numeric starts in range')
+  if (!moved) throw new Error('No matching starts in range')
   return { moved, linked }
 }
 
@@ -156,7 +189,7 @@ export function editScene(source, ops) {
         }
         for (const id of g.ids) changed.add(id)
         if (g.weights) for (const key of gridKeys(g, data.bpm)) times.add(key.at)
-      } else if (object(op)) shifts.push(shift(data, op, names, mark))
+      } else if (object(op)) shifts.push(shift(data, op, names, mark, changed))
       else names.add(apply(data, op, mark))
     } catch (e) { throw new Error('ops[' + i + ']: ' + e.message) }
   }

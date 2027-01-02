@@ -33,7 +33,7 @@ code2film edit <scene.html> [--dry-run]
     {"id":"title","set":{"text":"Hello","color":"#fff"}} patches one element
     [track,index,patch] (null removes field) or [track,index,deleteCount,...rows]
     {"shift":0.5,"range":[2,4],"tracks":["shots","acts"]} moves starts and numeric
-    ends by clip seconds. Omit tracks for all. Relative anchors stay linked.
+    ends by clip seconds. Omit tracks for all or pass ids for elements only. Relative anchors stay linked.
 code2film render <scene.html> -o <file.mp4> [--crf=16]
     the scene as a video file (H.264)
 code2film check <scene.html> [--frames=12,48] [--seconds=2,4.5] [--json]
