@@ -35,6 +35,8 @@ Code builds/loads the set once in `setup(ctx)`; time-varying data (`recorded`, `
 
 For existing scenes use `code2film inspect scene.html` for revision and lengths, then `--track=shots --start=2 --count=1` for just the needed rows (also `acts`, `objects/<id>`). Pipe `{"rev":"<latest rev>","ops":[["shots",2,{"fov":35}],["acts",1,{"from":4}]]}` to `code2film edit scene.html`. Indices are zero-based, applied in order. Null removes a field. Use `[track,index,deleteCount,...newRows]` to splice. On conflict reread affected rows. Use `--dry-run` for structural checks and `check` for the resulting scene.
 
+For a data-only composition, pipe the successful element edit receipt into `code2film check scene.html --changed` to redraw just its old/new visibility intervals and those of layout peers, followers and avoiding labels. Use the full check after script, asset or mixed track changes, or if custom code reads unrelated fields.
+
 For timing, `inspect scene.html --range=4,5` lists starts in clip seconds [4,5). One op `{"range":[4,5],"shift":0.2}` delays those rows and their numeric ends across tracks, including speed changes. Optional `"tracks":["shots","acts"]` limits scope. Linked starts follow anchors. For overlaps, linked starts or inferred ends, add `--resolved` to inspect. This runs the scene and returns acts only as [index,clipStart,clipEnd,row], with null for an open end. Pass in-film receipt seconds to `check scene.html --seconds=4,4.2,...` (up to 12 old/new numeric boundaries sampled).
 
 ```html

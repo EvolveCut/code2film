@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // code2film <command> <scene.html>
+import fs from 'node:fs'
 import { sceneData } from '../src/cli/edit.mjs'
 import { preview } from '../src/cli/preview.mjs'
 import { render } from '../src/cli/render.mjs'
@@ -32,6 +33,7 @@ code2film edit <scene.html> [--dry-run]
 code2film render <scene.html> -o <file.mp4> [--crf=16]
     the scene as a video file (H.264)
 code2film check <scene.html> [--frames=12,48] [--seconds=2,4.5] [--json]
+    --changed reads edit JSON from stdin and checks only affected element frames
     include film.marks (seconds), listed zero-based frames and immediate neighbours
     is it a function of its time: no errors, the same frame the same picture
     in any order, a first frame with a picture, how long a frame takes
@@ -86,12 +88,14 @@ try {
     if (flags.has('--frames') || frames.some(f => !/^\d+$/.test(f))) throw new Error('expected --frames=12,48 (zero-based)')
     const seconds = option('seconds')?.split(',') ?? []
     if (flags.has('--seconds') || seconds.some(t => !t.trim() || !Number.isFinite(Number(t)))) throw new Error('expected --seconds=2,4.5')
-    const r = await check(file, { seconds: seconds.map(Number), browser: option('browser'), frames: frames.map(Number) })
+    const change = flags.has('--changed') ? JSON.parse(fs.readFileSync(0, 'utf8')) : undefined
+    const r = await check(file, { change, seconds: seconds.map(Number), browser: option('browser'), frames: frames.map(Number) })
     if (flags.has('--json')) console.log(JSON.stringify(r, null, 2))
     else {
       console.log(verdict(r))
       for (const p of r.problems) console.log(`  ${p.level} (${p.check}): ${p.message}`)
-      console.log(`  frames ${r.frames.join(', ')} each drawn three times; ${r.time.median} ms a frame (slowest ${r.time.slowest})`)
+      const label = change ? r.frames.length + ' affected frames' : 'frames ' + r.frames.join(', ')
+      console.log(`  ${label} each drawn three times; ${r.time.median} ms a frame (slowest ${r.time.slowest})`)
       console.log(`  ${r.objects} named object${r.objects === 1 ? '' : 's'} at the top; drawn with ${r.drawnWith ?? 'no stage'}`)
     }
     process.exitCode = r.ok ? 0 : 1

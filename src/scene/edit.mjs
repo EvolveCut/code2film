@@ -152,6 +152,7 @@ export function editScene(source, ops) {
   for (const name of names) validate(name, track(data, name))
   const result = {}
   if (changed.size) {
+    const intervals = []
     for (const g of data.layouts ?? []) {
       if ([...g.ids, ...(g.avoid ?? [])].some(id => changed.has(id))) for (const id of g.ids) changed.add(id)
     }
@@ -159,6 +160,7 @@ export function editScene(source, ops) {
       for (const { e, from, to, obstacles } of elements(scene)) {
         if (!changed.has(e.id) && !changed.has(e.follow) && !changed.has(e.after) && !obstacles.some(id => changed.has(id))) continue
         changed.add(e.id)
+        intervals.push([from, to])
         times.add(from)
         if (e.effect) times.add(Math.min(to, from + (e.duration ?? 1)))
         if (e.enter) times.add(from + e.enter.duration)
@@ -168,8 +170,17 @@ export function editScene(source, ops) {
       }
     }
     result.affected = [...changed]
+    if (!names.size) {
+      const ranges = []
+      for (const [from, to] of intervals.sort((a, b) => a[0] - b[0])) {
+        const last = ranges.at(-1)
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to)
+        else ranges.push([from, to])
+      }
+      result.ranges = ranges.map(([a, b]) => [a, Number.isFinite(b) ? b : null])
+    }
   }
-  const sorted = [...times].sort((a, b) => a - b)
+  const sorted = [...new Set([...times].map(t => Number(t.toFixed(9))))].sort((a, b) => a - b)
   if (sorted.length > 12) {
     result.seconds = Array.from({ length: 12 }, (_, i) => sorted[Math.round(i * (sorted.length - 1) / 11)])
     result.totalSecondsMarked = sorted.length

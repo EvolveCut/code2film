@@ -7,6 +7,7 @@
 //   - how long a frame takes
 // A problem is { level: 'error' | 'warning', check, message }.
 
+import { read } from './data.mjs'
 import crypto from 'node:crypto'
 import { serve } from './serve.mjs'
 import { openScene } from './browser.mjs'
@@ -18,7 +19,33 @@ const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 1
 // Up to n frames spread over the film, the first and the last among them
 const spread = (frames, n) => [...new Set(Array.from({ length: Math.min(n, frames) }, (_, i) => Math.round((i * (frames - 1)) / Math.max(1, Math.min(n, frames) - 1))))]
 
-export async function check(file, { browser, samples = 8, frames = [], seconds = [] } = {}) {
+// A successful data edit reports both the old and new lifetimes, including
+// dependent labels and layout peers. Never sample a gap between intervals.
+function affectedFrames(change, film) {
+  if (change?.dry || !Array.isArray(change?.ranges) || !change.ranges.length) throw new Error('Expected a committed element edit receipt')
+  const selected = new Set()
+  const boundary = t => {
+    const f = Math.floor(t * film.fps)
+    return f / film.fps >= t ? f : f + 1
+  }
+  for (const span of change.ranges) {
+    if (!Array.isArray(span) || span.length !== 2) throw new Error('Invalid change range')
+    const [from, end] = span
+    if (!Number.isFinite(from) || from < 0 || (end !== null && (!Number.isFinite(end) || end <= from))) throw new Error('Invalid change seconds')
+    const to = end === null ? film.frames : Math.min(film.frames, boundary(end))
+    for (let f = boundary(from); f < to; f++) selected.add(f)
+  }
+  if (!selected.size) throw new Error('No affected frames in this film')
+  return selected
+}
+
+export async function check(file, { browser, samples = 8, frames = [], seconds = [], change } = {}) {
+  const verify = () => {
+    if (change === undefined) return
+    if (!file.endsWith('.html') || !change?.rev || read(file.slice(0, -5) + '.json').rev !== change.rev) throw new Error('Stale or missing edit receipt')
+    if (frames.length || seconds.length) throw new Error('Use --changed alone or specify frames and seconds')
+  }
+  verify()
   const server = await serve(file)
   const problems = []
   const problem = (level, check, message) => problems.push({ level, check, message })
@@ -26,8 +53,8 @@ export async function check(file, { browser, samples = 8, frames = [], seconds =
   try {
     scene = await openScene(server.url, { browser })
     const { film } = scene
-    const selected = new Set(spread(film.frames, samples))
-    const marks = film.marks ?? []
+    const selected = change ? affectedFrames(change, film) : new Set(spread(film.frames, samples))
+    const marks = change ? [] : film.marks ?? []
     if (!Array.isArray(marks)) throw new Error('film.marks must be an array of seconds')
     const cues = [...marks, ...seconds].map(t => {
       if (!Number.isFinite(t) || t < 0 || t > film.seconds) throw new Error('film mark out of range: ' + t)
@@ -80,6 +107,7 @@ export async function check(file, { browser, samples = 8, frames = [], seconds =
     const slowest = steady.length ? Math.round(steady.at(-1)) : 0
     if (median > SLOW) problem('warning', 'slow', `a frame takes ${median} ms to draw and capture (over ${SLOW})`)
 
+    verify()
     return {
       ok: !problems.some(p => p.level === 'error'),
       film, frames: which, problems,
