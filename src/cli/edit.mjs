@@ -2,6 +2,8 @@
 import { clock } from '../browser/shared/clock.js'
 import fs from 'node:fs'
 import path from 'node:path'
+import { openScene } from './browser.mjs'
+import { serve } from './serve.mjs'
 import { read, save } from './data.mjs'
 
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -61,10 +63,14 @@ function tracks(data) {
 
 // Windows select starts in clip seconds, including the left boundary only.
 // Derived times follow their anchors and are never shifted a second time.
-function windowRows(data, names, range, visit) {
+function validateRange(range) {
   if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite) || range[0] >= range[1]) {
     throw new Error('Expected [from,to] in increasing clip seconds')
   }
+}
+
+function windowRows(data, names, range, visit) {
+  validateRange(range)
   if (!Array.isArray(names) || !names.length || new Set(names).size !== names.length) throw new Error('Expected distinct tracks')
   const speed = clock(data.speed)
   let linked = 0
@@ -121,7 +127,34 @@ function apply(data, op, mark) {
   return name
 }
 
-export function sceneData(file, { select, start, count, range, edit, dry }) {
+// Only explicit --resolved queries run scene code. Return raw editable rows
+// beside their clip-time intervals so anchors and inferred ends stay intact.
+async function resolvedActs(file, target, rev, data, start, count, range, browser) {
+  if (range) validateRange(range)
+  const rows = track(data, 'acts')
+  const server = await serve(file)
+  let scene
+  try {
+    scene = await openScene(server.url, { browser })
+    const times = await scene.evaluate('SF.frame(0), SF.settled().then(() => SF.acts()?.map(a => [a.from,a.to]))')
+    const errors = await scene.errors()
+    if (errors.length) throw new Error(JSON.stringify(errors[0]))
+    if (read(target).rev !== rev) throw new Error('Scene changed. Read again.')
+    if (!times || times.length !== rows.length) throw new Error('Expected a cast using the scene acts')
+    const matches = []
+    for (const [i, [from, to]] of times.entries()) {
+      if (!Number.isFinite(from)) throw new Error('Unresolved start at acts[' + i + ']')
+      const a = Number(from.toFixed(9)), b = to === null ? null : Number(to.toFixed(9))
+      if (!range || (a < range[1] && (b === null || b > range[0]))) matches.push([i, a, b, rows[i]])
+    }
+    return { rev, length: matches.length, start, intervals: matches.slice(start, start + count) }
+  } finally {
+    scene?.close()
+    server.close()
+  }
+}
+
+export async function sceneData(file, { select, start, count, range, edit, dry, resolved, browser }) {
   if (path.extname(file) !== '.html' || !fs.statSync(file).isFile()) throw new Error('Expected scene.html')
   const target = file.slice(0, -5) + '.json'
   const { data, rev } = read(target)
@@ -156,6 +189,10 @@ export function sceneData(file, { select, start, count, range, edit, dry }) {
     return { ...result, lengths: Object.fromEntries([...names].map(n => [n, track(data, n).length])) }
   }
   if (!index(start) || !index(count)) throw new Error('Invalid slice')
+  if (resolved) {
+    if (select && select !== 'acts') throw new Error('--resolved only supports acts')
+    return resolvedActs(file, target, rev, data, start, count, range, browser)
+  }
   if (range !== undefined) {
     const rows = []
     let length = 0
