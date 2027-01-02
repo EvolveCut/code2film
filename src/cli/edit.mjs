@@ -1,4 +1,5 @@
 // Read slices and apply ordered batches to the same sidecar as preview.
+import { clock } from '../browser/shared/clock.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { read, save } from './data.mjs'
@@ -52,7 +53,57 @@ function validate(name, rows) {
   }
 }
 
-function apply(data, op) {
+function tracks(data) {
+  const names = ['shots', 'acts'].filter(n => n in data)
+  for (const id of Object.keys(data.objects ?? {})) names.push('objects/' + id)
+  return names
+}
+
+// Windows select starts in clip seconds, including the left boundary only.
+// Derived times follow their anchors and are never shifted a second time.
+function windowRows(data, names, range, visit) {
+  if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite) || range[0] >= range[1]) {
+    throw new Error('Expected [from,to] in increasing clip seconds')
+  }
+  if (!Array.isArray(names) || !names.length || new Set(names).size !== names.length) throw new Error('Expected distinct tracks')
+  const speed = clock(data.speed)
+  let linked = 0
+  for (const name of names) {
+    const time = name === 'shots' ? clock() : speed
+    const rows = track(data, name)
+    const [start, end] = range.map(time.at)
+    for (const [i, row] of rows.entries()) {
+      const at = name === 'acts' ? row.from : row.at
+      if (!Number.isFinite(at)) { linked++; continue }
+      if (at >= start && at < end) visit(name, i, row, time, at)
+    }
+  }
+  return linked
+}
+
+function shift(data, op, names, mark) {
+  if (!Number.isFinite(op.shift) || !op.shift || Object.keys(op).some(k => !['shift', 'range', 'tracks'].includes(k))) {
+    throw new Error('Expected {shift,range,tracks?}')
+  }
+  let moved = 0
+  const linked = windowRows(data, op.tracks ?? tracks(data), op.range, (name, i, row, time) => {
+    mark(name, row)
+    const fields = name === 'acts' ? ['from', 'to'] : ['at']
+    for (const field of fields) {
+      if (!Number.isFinite(row[field])) continue
+      const next = time.back(row[field]) + op.shift
+      if (!Number.isFinite(next) || next < -1e-10) throw new Error(name + '[' + i + ']: would start before zero')
+      row[field] = time.at(Math.max(0, Number(next.toFixed(12))))
+    }
+    mark(name, row)
+    names.add(name)
+    moved++
+  })
+  if (!moved) throw new Error('No numeric starts in range')
+  return { moved, linked }
+}
+
+function apply(data, op, mark) {
   if (!Array.isArray(op)) throw new Error('Expected [track,index,patch] or [track,index,deleteCount,...rows]')
   const [name, start, edit, ...items] = op
   const rows = track(data, name, edit === 0)
@@ -60,14 +111,17 @@ function apply(data, op) {
   if (object(edit) && !items.length && start < rows.length) {
     const next = { ...rows[start], ...edit }
     for (const k of Object.keys(edit)) if (edit[k] === null) delete next[k]
+    mark(name, rows[start])
+    mark(name, next)
     rows[start] = next
   } else if (index(edit) && start + edit <= rows.length && items.every(object)) {
-    rows.splice(start, edit, ...items)
+    for (const row of rows.splice(start, edit, ...items)) mark(name, row)
+    for (const row of items) mark(name, row)
   } else throw new Error(name + ': invalid edit or range')
   return name
 }
 
-export function sceneData(file, { select, start, count, edit, dry }) {
+export function sceneData(file, { select, start, count, range, edit, dry }) {
   if (path.extname(file) !== '.html' || !fs.statSync(file).isFile()) throw new Error('Expected scene.html')
   const target = file.slice(0, -5) + '.json'
   const { data, rev } = read(target)
@@ -75,20 +129,45 @@ export function sceneData(file, { select, start, count, edit, dry }) {
     const request = JSON.parse(fs.readFileSync(0, 'utf8'))
     if (request?.rev !== rev) throw new Error('Scene changed. Read again before editing.')
     if (!Array.isArray(request.ops) || !request.ops.length) throw new Error('Expected nonempty ops')
-    const names = new Set()
+    const names = new Set(), shifts = [], times = new Set()
+    const speed = clock(data.speed)
+    function mark(name, row) {
+      const endpoints = name === 'acts' ? [row.from, row.to] : [row.at]
+      for (const value of endpoints) {
+        if (!Number.isFinite(value)) continue
+        const t = name === 'shots' ? value : speed.back(value)
+        if (t >= 0) times.add(Number(t.toFixed(9)))
+      }
+    }
     for (const [i, op] of request.ops.entries()) {
-      try { names.add(apply(data, op)) } catch (e) { throw new Error('ops[' + i + ']: ' + e.message) }
+      try {
+        if (object(op)) shifts.push(shift(data, op, names, mark))
+        else names.add(apply(data, op, mark))
+      } catch (e) { throw new Error('ops[' + i + ']: ' + e.message) }
     }
     for (const name of names) validate(name, track(data, name))
     const result = dry ? { rev, dry: true } : { rev: save(target, data, rev) }
+    const sorted = [...times].sort((a, b) => a - b)
+    if (sorted.length > 12) {
+      result.seconds = Array.from({ length: 12 }, (_, i) => sorted[Math.round(i * (sorted.length - 1) / 11)])
+      result.totalSecondsMarked = sorted.length
+    } else result.seconds = sorted
+    if (shifts.length) result.shifts = shifts
     return { ...result, lengths: Object.fromEntries([...names].map(n => [n, track(data, n).length])) }
+  }
+  if (!index(start) || !index(count)) throw new Error('Invalid slice')
+  if (range !== undefined) {
+    const rows = []
+    let length = 0
+    const linked = windowRows(data, select === undefined ? tracks(data) : [select], range, (name, i, row, time, at) => {
+      if (length++ >= start && rows.length < count) rows.push([name, i, Number(time.back(at).toFixed(12)), row])
+    })
+    return { rev, length, start, linked, rows }
   }
   if (select !== undefined) {
     const rows = track(data, select)
-    if (!index(start) || !index(count) || start > rows.length) throw new Error('Invalid slice')
+    if (start > rows.length) throw new Error('Invalid slice')
     return { rev, length: rows.length, start, rows: rows.slice(start, start + count) }
   }
-  const names = ['shots', 'acts'].filter(n => n in data)
-  for (const id of Object.keys(data.objects ?? {})) names.push('objects/' + id)
-  return { rev, lengths: Object.fromEntries(names.map(n => [n, track(data, n).length])) }
+  return { rev, lengths: Object.fromEntries(tracks(data).map(n => [n, track(data, n).length])) }
 }

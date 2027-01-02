@@ -18,14 +18,17 @@ if (option('packs')) process.env.CODE2FILM_PACKS = option('packs')
 
 const usage = `code2film preview <scene.html> [--port=4400] [--no-open]
     the scene in a browser: play it, step through it, pick its objects
-code2film inspect <scene.html> [--track=shots|acts|objects/<id> --start=0 --count=8]
-    revision and track lengths, or a zero-based slice
+code2film inspect <scene.html> [--track=shots|acts|objects/<id>] [--range=2,4] [--start=0 --count=8]
+    revision and lengths or slice. Range selects starts in clip seconds [from,to)
+    and returns [track,index,clipSecond,row]. linked counts nonnumeric starts skipped.
 code2film edit <scene.html> [--dry-run]
     stdin {"rev":"...","ops":[["shots",2,{"fov":35}],["acts",1,0,{"from":2,"look":"hero"}]]}
     [track,index,patch] (null removes field) or [track,index,deleteCount,...rows]
+    {"shift":0.5,"range":[2,4],"tracks":["shots","acts"]} moves starts and numeric
+    ends by clip seconds. Omit tracks for all. Relative anchors stay linked.
 code2film render <scene.html> -o <file.mp4> [--crf=16]
     the scene as a video file (H.264)
-code2film check <scene.html> [--frames=12,48] [--json]
+code2film check <scene.html> [--frames=12,48] [--seconds=2,4.5] [--json]
     include film.marks (seconds), listed zero-based frames and immediate neighbours
     is it a function of its time: no errors, the same frame the same picture
     in any order, a first frame with a picture, how long a frame takes
@@ -48,10 +51,11 @@ or CODE2FILM_FFMPEG).`
 
 try {
   if ((command === 'inspect' || command === 'edit') && file) {
-    const allowed = command === 'edit' ? /^--dry-run$/ : /^--(track|start|count)=.+$/
+    const allowed = command === 'edit' ? /^--dry-run$/ : /^--(track|start|count|range)=.+$/
     if (rest.some(a => a !== file && !allowed.test(a))) throw new Error('Unexpected scene data option')
     console.log(JSON.stringify(sceneData(file, {
-      select: option('track'), start: Number(option('start') ?? 0), count: Number(option('count') ?? 8),
+      select: option('track'), range: option('range')?.split(',').map(v => v.trim() ? Number(v) : NaN),
+      start: Number(option('start') ?? 0), count: Number(option('count') ?? 8),
       edit: command === 'edit', dry: flags.has('--dry-run')
     })))
   } else if (command === 'preview' && file) {
@@ -76,7 +80,9 @@ try {
   } else if (command === 'check' && file) {
     const frames = option('frames')?.split(',') ?? []
     if (flags.has('--frames') || frames.some(f => !/^\d+$/.test(f))) throw new Error('expected --frames=12,48 (zero-based)')
-    const r = await check(file, { browser: option('browser'), frames: frames.map(Number) })
+    const seconds = option('seconds')?.split(',') ?? []
+    if (flags.has('--seconds') || seconds.some(t => !t.trim() || !Number.isFinite(Number(t)))) throw new Error('expected --seconds=2,4.5')
+    const r = await check(file, { seconds: seconds.map(Number), browser: option('browser'), frames: frames.map(Number) })
     if (flags.has('--json')) console.log(JSON.stringify(r, null, 2))
     else {
       console.log(verdict(r))

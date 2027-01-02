@@ -18,7 +18,7 @@ const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 1
 // Up to n frames spread over the film, the first and the last among them
 const spread = (frames, n) => [...new Set(Array.from({ length: Math.min(n, frames) }, (_, i) => Math.round((i * (frames - 1)) / Math.max(1, Math.min(n, frames) - 1))))]
 
-export async function check(file, { browser, samples = 8, frames = [] } = {}) {
+export async function check(file, { browser, samples = 8, frames = [], seconds = [] } = {}) {
   const server = await serve(file)
   const problems = []
   const problem = (level, check, message) => problems.push({ level, check, message })
@@ -29,7 +29,7 @@ export async function check(file, { browser, samples = 8, frames = [] } = {}) {
     const selected = new Set(spread(film.frames, samples))
     const marks = film.marks ?? []
     if (!Array.isArray(marks)) throw new Error('film.marks must be an array of seconds')
-    const cues = marks.map(t => {
+    const cues = [...marks, ...seconds].map(t => {
       if (!Number.isFinite(t) || t < 0 || t > film.seconds) throw new Error('film mark out of range: ' + t)
       // The first frame at or after a cue, including a hold at the film end.
       return Math.min(film.frames - 1, Math.ceil(t * film.fps - 1e-9))
