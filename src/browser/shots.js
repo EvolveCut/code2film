@@ -44,7 +44,7 @@
 // The preview writes them (Key here).
 
 import * as THREE from 'three'
-import { ease } from './keys.js'
+import { ease } from './shared/curves.js'
 
 // The slopes of a curve through values ys at times ts that never goes past them: at the
 // ends and where told to rest, none; where the values turn back or stay, none
@@ -182,7 +182,7 @@ export function shoot(stage, shots, t) {
     const ts = keys.map(k => k.at), all = keys.map(stand), rest = keys.map(k => !!k.stop)
     const u = (at - ts[i]) / (ts[i + 1] - ts[i])
     const timing = keys[i].ease
-    const k = timing === undefined ? u : ease(timing, u)
+    const k = timing === undefined ? u : ease(timing, u, ts[i + 1] - ts[i])
     const curve = ys => timing === undefined
       ? hermite(ts, ys, slopes(ts, ys, rest), i, at)
       : ys[i] + (ys[i + 1] - ys[i]) * k

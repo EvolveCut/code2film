@@ -14,20 +14,10 @@
 // time), thrown (its place goes as a thing thrown: level at an even speed,
 // up and down under gravity, from this key's place to the next's).
 
+import { ease, validCurve } from './shared/curves.js'
+export { ease }
+
 const GRAVITY = 9.81
-const EASES = {
-  smoothstep: u => u * u * (3 - 2 * u),
-  smooth: u => u * u * u * (u * (u * 6 - 15) + 10),
-  linear: u => u,
-  in: u => u * u * u,
-  out: u => 1 - (1 - u) ** 3,
-  hold: u => u < 1 ? 0 : 1
-}
-// Shared by camera and object keys. A thrown object adds gravity below.
-export function ease(name, u) {
-  if (typeof name !== 'string' || !Object.hasOwn(EASES, name)) throw new Error(`Unknown ease: ${name}. Use ${Object.keys(EASES).join(', ')}`)
-  return EASES[name](Math.max(0, Math.min(1, u)))
-}
 const VALUES = ['place', 'turn', 'size', 'shown']
 const RADIAN = Math.PI / 180
 
@@ -40,7 +30,7 @@ function wrong(id, keys) {
     const at = `objects.${id} key ${i + 1}`
     if (!(Number.isFinite(k?.at))) return `${at}: at is a second`
     if (i && k.at < keys[i - 1].at) return `${at}: at ${k.at} s comes before the key before it`
-    if (k.ease !== undefined && k.ease !== 'thrown' && (typeof k.ease !== 'string' || !Object.hasOwn(EASES, k.ease))) return `${at}: ease is one of ${Object.keys(EASES).join(', ')}, thrown`
+    if (k.ease !== undefined && k.ease !== 'thrown' && !validCurve(k.ease)) return `${at}: invalid ease`
     if (k.place !== undefined && !(Array.isArray(k.place) && k.place.length === 3)) return `${at}: place is [x, y, z]`
     if (k.turn !== undefined && !(Array.isArray(k.turn) && k.turn.length === 3)) return `${at}: turn is [x, y, z] in degrees`
     if (k.ease === 'thrown' && !keys[i + 1]?.place) return `${at}: thrown goes from here to the next key's place: the next key needs one`
@@ -62,19 +52,19 @@ export function keyed(stage, objects = {}) {
       now = { ...now, ...Object.fromEntries(VALUES.filter(v => k[v] !== undefined).map(v => [v, v === 'size' ? triple(k[v]) : k[v]])) }
       return { at: k.at, ease: k.ease ?? 'smooth', ...now }
     })
-    return { id, o, full }
+    return { id, o, full, made }
   })
   return {
     ids: each.map(e => e.id),
     // The time of an object's last key (none: -Infinity)
     lastAt: id => each.find(e => e.id === id)?.full.at(-1).at ?? -Infinity,
     put(t) {
-      for (const { o, full } of each) {
+      for (const { o, full, made } of each) {
         const i = full.findLastIndex(k => k.at <= t)
         const a = full[Math.max(0, i)], b = full[i + 1]
-        let v = a
+        let v = i < 0 ? made : a
         if (i >= 0 && b && b.at > a.at) {
-          const u = Math.min(1, (t - a.at) / (b.at - a.at)), k = a.ease === 'thrown' ? u : ease(a.ease, u)
+          const u = Math.min(1, (t - a.at) / (b.at - a.at)), k = a.ease === 'thrown' ? u : ease(a.ease, u, b.at - a.at)
           const mid = (x, y) => x.map((n, j) => n + (y[j] - n) * k)
           v = { place: mid(a.place, b.place), turn: mid(a.turn, b.turn), size: mid(a.size, b.size), shown: a.shown }
           if (a.ease === 'thrown') {

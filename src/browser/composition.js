@@ -2,26 +2,27 @@
 import { accent } from './accents.js'
 import { arrange, place, planLabels } from './shared/layout.js'
 import { elements } from './shared/elements.js'
-import { progress } from './motion.js'
+import { channel, progress } from './motion.js'
 
 const defaults = { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
-function pose(e, elapsed, remaining) {
+function channels(e) {
+  const result = {}
+  for (const [field, base] of Object.entries(defaults)) {
+    const keys = (e.keys ?? []).filter(k => field in k).map(k => ({ at: k.at, value: k[field], ease: k.ease ?? e.ease }))
+    if (!keys.length || keys[0].at > 0) keys.unshift({ at: 0, value: e[field] ?? base, ease: e.ease })
+    result[field] = channel(keys)
+  }
+  return result
+}
+
+function pose(e, tracks, elapsed, remaining) {
   const t = e.loop ? elapsed % e.loop : elapsed
   const state = {}
-  for (const [field, base] of Object.entries(defaults)) {
-    let value = e[field] ?? base, at = 0
-    for (const key of e.keys ?? []) {
-      if (!(field in key)) continue
-      if (key.at > t) {
-        value += (key[field] - value) * progress(t, at, key.at)
-        break
-      }
-      value = key[field]
-      at = key.at
-    }
+  for (const field of Object.keys(defaults)) {
+    let value = tracks[field](t)
     for (const [fx, time] of [[e.enter, elapsed], [e.exit, remaining]]) {
       if (!fx || time >= fx.duration) continue
-      const amount = 1 - progress(time, 0, fx.duration)
+      const amount = 1 - progress(time, 0, fx.duration, fx.ease)
       if (field === 'opacity' || field === 'scale') {
         const factor = fx[field] ?? (field === 'opacity' ? 0 : 1)
         value *= 1 + (factor - 1) * amount
@@ -68,6 +69,7 @@ export function composition(ctx) {
     })
     for (const row of rows) {
       row.node = nodes[row.i]
+      row.tracks = channels(row.e)
       row.effect = accent(row.node, row.e)
     }
     arrange(rows, data.layouts ?? [], ctx)
@@ -81,7 +83,7 @@ export function composition(ctx) {
     for (const row of rows) {
       const { e, from, to, node, origin, effect } = row
       effect?.(Math.max(0, t - from))
-      const p = pose(e, Math.max(0, t - from), Math.max(0, to - t))
+      const p = pose(e, row.tracks, Math.max(0, t - from), Math.max(0, to - t))
       if (origin) { p.x += origin[0]; p.y += origin[1] }
       const parent = poses.get(e.follow)
       if (parent) { p.x += parent.x; p.y += parent.y }

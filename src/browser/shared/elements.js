@@ -1,11 +1,12 @@
 // Pure scene data shared by renderers, editor and CLI. Bounds and offsets
 // are fractions of the stage. All resolved times are clip seconds.
+import { validCurve } from './curves.js'
 import { groups } from './layout.js'
 
 const finite = Number.isFinite
 const record = v => v && typeof v === 'object' && !Array.isArray(v)
 const properties = ['x', 'y', 'scale', 'rotate', 'opacity']
-const fields = new Set(['id', 'effect', 'duration', 'values', 'accent', 'tracking', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
+const fields = new Set(['id', 'ease', 'effect', 'duration', 'values', 'accent', 'tracking', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
   'from', 'to', 'enter', 'exit', 'loop', 'keys', 'follow', 'after', 'delay', 'beat'])
 
 export function elements(data) {
@@ -22,6 +23,7 @@ export function elements(data) {
       if (field in e && typeof e[field] !== 'string') fail('invalid ' + field)
     }
     if ('tracking' in e && !finite(e.tracking)) fail('invalid tracking')
+    if ('ease' in e && !validCurve(e.ease)) fail('invalid ease')
     if (e.effect !== undefined) {
       if (!['rise', 'roll', 'bars'].includes(e.effect) || e.image) fail('invalid effect')
       if ('duration' in e && (!finite(e.duration) || e.duration <= 0)) fail('invalid duration')
@@ -39,13 +41,15 @@ export function elements(data) {
       const fx = e[field]
       if (fx === undefined) continue
       if (!record(fx) || !finite(fx.duration) || fx.duration <= 0) fail(field + ' needs a positive duration')
-      for (const k of Object.keys(fx)) if (!['duration', ...properties].includes(k) || !finite(fx[k])) fail('invalid ' + field + '.' + k)
+      if ('ease' in fx && !validCurve(fx.ease)) fail('invalid ' + field + '.ease')
+      for (const k of Object.keys(fx)) if (k !== 'ease' && (!['duration', ...properties].includes(k) || !finite(fx[k]))) fail('invalid ' + field + '.' + k)
     }
     if (e.keys !== undefined) {
       if (!Array.isArray(e.keys) || !e.keys.length) fail('expected keys')
       for (const [j, key] of e.keys.entries()) {
         if (!finite(key?.at) || key.at < 0 || (j && key.at <= e.keys[j - 1].at)) fail('keys need increasing local seconds')
-        for (const k of Object.keys(key)) if (k !== 'at' && (!properties.includes(k) || !finite(key[k]))) fail('invalid key.' + k)
+        if ('ease' in key && !validCurve(key.ease)) fail('invalid key ease')
+        for (const k of Object.keys(key)) if (k !== 'at' && k !== 'ease' && (!properties.includes(k) || !finite(key[k]))) fail('invalid key.' + k)
       }
     }
     byId.set(id, { e, i, fail })

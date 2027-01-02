@@ -1,12 +1,35 @@
 // Time in seconds. No clock or remembered playhead: seeking backward and
 // rendering a single frame produce the same values as playing from zero.
-import { ease } from './keys.js'
+import { ease, progress } from './shared/curves.js'
+export { progress }
 
-export function progress(t, at, hit, curve = 'smooth') {
-  if (![t, at, hit].every(Number.isFinite) || hit < at) throw new Error('Expected finite seconds with at <= hit')
-  if (t < at) return 0
-  if (t >= hit) return 1
-  return ease(curve, (t - at) / (hit - at))
+// Compile one numeric or vector channel once. Canvas coordinates, CSS
+// properties, WebGL uniforms and camera keys use the same outgoing ease.
+export function channel(keys) {
+  if (!Array.isArray(keys) || !keys.length) throw new Error('Expected a nonempty channel')
+  const vector = Array.isArray(keys[0]?.value)
+  const width = vector ? keys[0].value.length : 1
+  const rows = keys.map((key, i) => {
+    const { at, value, ease: curve = 'smooth' } = key
+    const values = vector ? value : [value]
+    if (!Number.isFinite(at) || (i && at <= keys[i - 1].at) || !Array.isArray(values) ||
+        !width || values.length !== width || !values.every(Number.isFinite)) throw new Error('Invalid channel key ' + i)
+    ease(curve, 0)
+    return { at, values: values.slice(), curve }
+  })
+  return t => {
+    if (!Number.isFinite(t)) throw new Error('Expected finite seconds')
+    let lo = 0, hi = rows.length
+    while (lo + 1 < hi) {
+      const m = Math.floor((lo + hi) / 2)
+      if (rows[m].at <= t) lo = m
+      else hi = m
+    }
+    const a = rows[lo], b = rows[lo + 1]
+    const u = b ? progress(t, a.at, b.at, a.curve) : 0
+    const mix = (v, i) => u ? v + (b.values[i] - v) * u : v
+    return vector ? a.values.map(mix) : mix(a.values[0], 0)
+  }
 }
 
 // Enter each row at "at", land at "hit", hold until the next row.

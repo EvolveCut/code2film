@@ -75,6 +75,8 @@ For an explainer or a parts breakdown, start with the visible change, its landin
 
 Import `sequence` and `progress` from `code2film/motion.js`. Start a sequence with a state at zero. Give each following row an `at` and a `hit` in seconds, or omit `hit` to cut. Read `steps.at(t)` on every draw. Set `film.marks` to `steps.marks` so `check` includes the approach, landing and neighboring frames.
 
+Use `channel([{at:0,value:0,ease:"linear"},{at:2,value:1}])` from `code2film/motion.js` for a scalar or equal-size vector. Call the returned function at t for CSS, Canvas or WebGL uniforms. Channel, element, camera and object keys use outgoing ease. A cubic Bézier is [x1,y1,x2,y2] in 0..1. For threes at 30 fps use `{"curve":"smooth","frames":3,"fps":30}`. The exact end always lands. Omit camera ease for its native spline.
+
 Inspect the actual frames for collisions, clipped text and legibility at the intended viewing size. After changing a shot, check the same times and its boundaries again. Repeatable pixels alone cannot tell you whether a viewer can follow the action.
 
 ## 3. Actions, Check & Render

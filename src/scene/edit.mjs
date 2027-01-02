@@ -1,5 +1,6 @@
 // Shared by the CLI and editing hosts. Input belongs to the caller.
 // Mutate only a detached copy of the scene; the host owns locks and persistence.
+import { validCurve } from '../browser/shared/curves.js'
 import { elements, editElement } from '../browser/shared/elements.js'
 import { clock } from '../browser/shared/clock.js'
 
@@ -35,6 +36,7 @@ function validate(name, rows) {
       continue
     }
     if (!Number.isFinite(row.at) || row.at < rows[i - 1]?.at) throw new Error(where + ': expected ordered seconds')
+    if (row.ease !== undefined && !validCurve(row.ease) && !(name.startsWith('objects/') && row.ease === 'thrown')) throw new Error(where + ': invalid ease')
     if (name === 'shots') {
       const { eye, look, fit, fov } = row
       if (!vector(eye) || !(target(look) || (Array.isArray(look) && look.length && look.every(target)))) {
