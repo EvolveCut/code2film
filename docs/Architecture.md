@@ -83,17 +83,21 @@ export function draw(t, ctx) {}       // 每帧，t 是从场景开头算起的�
 
 `preview <scene.html> [--port=4400] [--no-open]`、`check <scene.html> [--json]`、`render <scene.html> -o <file.mp4> [--crf=16]`、`model <file.model | -> -o <file.glb> [--preview=<file.png>] [--json]`、`model spec`、`actions search|show`；`--browser=` / `CODE2FILM_BROWSER`、`--ffmpeg=` / `CODE2FILM_FFMPEG`。出错时退出码 1，原因一句话写到 stderr。
 
+`inspect` 返回版本和轨道长度。指定 `--ids=title,price --fields=text,color` 可按 ID 读取属性，`--track=layouts/pair` 读取布局。动作的 `--resolved` 会启动浏览器计算实际起止时间。`edit` 从标准输入读取 `{rev,ops}`，`--dry-run` 只验证。纯元素编辑成功后可将回执传给 `check --changed`，只重绘修改前后受影响的帧。混合轨道、绘制代码或资源变化应重新完整检查。
+
 ### 3.5 场景的数据
 
 场景旁边、与场景同名的 `.json`（`scene.html` 的是 `scene.json`），一个对象；没有这个文件就是 `{}`。运行时在 `setup` 之前读它，交给场景作 `ctx.data`。代码建东西，数据定它们怎么动：人与 AI 改的是这份数据，不是代码。下面的键归 code2film 管，字段写在各文件开头：
 
+- **`elements`**（`composition.js`、`shared/elements.js`）：数组顺序为绘制顺序。用稳定 ID 指定文字、图像、图形和效果。`from`、`beat` 或前一个元素的结束时间 `after` 决定起点，省略时按序号乘 `stagger`。加 `delay` 后进入，`to` 为不含末端的绝对时间。局部关键帧可循环。位置跟随、先后顺序和避让按依赖求值，循环引用会报错。
+- **`layouts`**（`shared/layout.js`、`shared/grid.js`）：自适应行列、按拍点或时间分配媒体格宽高、固定障碍和动态标注避让。场景 `frame` 可选 stage、safe 或 aboveCaptions。宿主提供安全区与字幕带；独立预览无字幕带时使用安全区。绘制后 `inspect-layout.js` 复核实际边界。
 - **`shots`**（`shots.js`）：相机的关键帧，按时间排。`by` 一个物体：眼跟着它的位置走，不跟转向；`in` 一个物体：眼与看点在它自己的坐标里，随它走随它转（车里、电梯里、头上），两者不同写。两次硬切（`cut`）之间是一个镜头，相机连续穿过其中的关键帧，只在头尾起步、停下。另有构图（看几个的中点、`fit`、`frame`）、`arc`、`stop`、`roll`、`shake`、焦点与景深（只在画片子的相机时）、手录的朝向 `take`（`viewer.js` 录，TECH §10）。
 - **`acts`** 与 **`recorded`**（`acts.js`）：`recorded` 是短名 → 动作包里的动作或场景旁边的文件；`acts` 是人做什么（走、演一段、离地、伸手、拿住、看向、坐在物体里）或物体自己沿路线 `move`。`from`/`to` 可以是秒，或走路中的时刻（走到离某物体最近时、某个动作结束时），由 `cast` 算一次。
 - **`objects`**（`keys.js`）：物体 id → 它在父级里的关键帧（位置、旋转、缩放、可见、到下一个怎么走）；同一个物体不能又有关键帧又被 `move`、`hold`。
 - **`mounts`**（`acts.js`）：人在预览或 Studio 里放的机位，`cast` 照它造出有名字的相机挂在那个物体下面，同场景代码自己放的机位；数据换了（宿主不重载页面就换数据时：EvolveCut 的 `SL.data`）每帧开头重造。删掉一个机位时，`viewer.js` `rebase` 把在它那里的关键帧换算到它所在的物体里，画面不变。机位的小取景框只给做片子的人看（`objects().work(true)`）：成片、截图、深度都不画。
 - **`speed`**（`acts.js`）：变速。`acts`、`objects` 走场景自己的时间（慢动作里人与物都慢），相机照片段的秒（镜头照常动）；`acts.js` 给出的动作时间换回片段的秒。
 - 别的键是场景自己的。
-- **写**：只有预览页写，经服务的 `PUT /__data`（整份数据）。服务只认自己页面发来的请求（看 `Origin`），只写这一个文件，先写到旁边再换上去；写成一个列表里每项一行，方便人与 AI 改一行。文件一变，预览重载场景。撤回与重做在预览页里，只管这次打开预览以来的。
+- **写**：命令行和预览共用版本校验与临时文件替换。预览页经服务的 `PUT /__data`（整份数据）。服务只认自己页面发来的请求（看 `Origin`），只写这一个文件，先写到旁边再换上去；写成一个列表里每项一行，方便人与 AI 改一行。文件一变，预览重载场景。撤回与重做在预览页里，只管这次打开预览以来的。
 - `check` 与 `render` 读同一份数据。
 
 ## 4. 三条主流程
