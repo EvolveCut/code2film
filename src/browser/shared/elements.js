@@ -5,7 +5,7 @@ import { groups } from './layout.js'
 const finite = Number.isFinite
 const record = v => v && typeof v === 'object' && !Array.isArray(v)
 const properties = ['x', 'y', 'scale', 'rotate', 'opacity']
-const fields = new Set(['id', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
+const fields = new Set(['id', 'effect', 'duration', 'values', 'accent', 'tracking', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
   'from', 'to', 'enter', 'exit', 'loop', 'keys', 'follow', 'after', 'delay', 'beat'])
 
 export function elements(data) {
@@ -20,6 +20,14 @@ export function elements(data) {
     for (const field of Object.keys(e)) if (!fields.has(field)) fail('unknown field ' + field)
     for (const field of ['text', 'image', 'color', 'background', 'follow', 'after']) {
       if (field in e && typeof e[field] !== 'string') fail('invalid ' + field)
+    }
+    if ('tracking' in e && !finite(e.tracking)) fail('invalid tracking')
+    if (e.effect !== undefined) {
+      if (!['rise', 'roll', 'bars'].includes(e.effect) || e.image) fail('invalid effect')
+      if ('duration' in e && (!finite(e.duration) || e.duration <= 0)) fail('invalid duration')
+      if (e.effect === 'rise' && !e.text) fail('rise requires text')
+      if (e.effect === 'roll' && (!e.text || !/^[0-9,.]+$/.test(e.text) || !/\d/.test(e.text) || e.text.length > 15)) fail('roll requires numeric text')
+      if (e.effect === 'bars' && (e.text || !Array.isArray(e.values) || !e.values.length || e.values.length > 2048 || !e.values.every(v => finite(v) && v >= 0) || !e.values.some(v => v > 0))) fail('bars requires nonnegative values and a positive peak')
     }
     if (e.image && e.text !== undefined) fail('choose text or image')
     if (e.image && /^(?:[a-z]+:|[/\\])|(?:^|[/\\])\.\.(?:[/\\]|$)/i.test(e.image)) fail('use a local image path')
@@ -64,7 +72,7 @@ export function elements(data) {
       row.obstacles = data.elements.filter((other, j) => {
         if (j === i || other.follow === id || other.after === id) return false
         if (other.avoid === 'auto' && j > i) return false
-        return other.text || other.image || (other.background && (other.w ?? 1) * (other.h ?? 1) < 0.8)
+        return other.text || other.image || other.effect || (other.background && (other.w ?? 1) * (other.h ?? 1) < 0.8)
       }).map(other => other.id)
     }
     for (const other of row.obstacles) resolve(other)

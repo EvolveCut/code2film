@@ -1,4 +1,5 @@
 // One data-driven layer. Also usable alongside hand-authored draw functions.
+import { accent } from './accents.js'
 import { arrange, place } from './shared/layout.js'
 import { elements } from './shared/elements.js'
 import { progress } from './motion.js'
@@ -54,6 +55,7 @@ export function composition(ctx) {
         width: (e.w ?? 1) * width + 'px', height: (e.h ?? 1) * height + 'px',
         display: 'flex', alignItems: 'center', justifyContent: { left: 'start', right: 'end', center: 'center' }[align],
         textAlign: align, whiteSpace: 'pre-wrap', textWrap: 'balance', overflowWrap: 'anywhere', objectFit: 'contain',
+        letterSpacing: (e.tracking ?? 0) + 'em',
         color: e.color ?? '#111', backgroundColor: e.background ?? 'transparent',
         font: (e.weight ?? 500) + ' ' + (e.font ?? 0.06) * Math.min(width, height) + 'px/1.1 system-ui',
         borderRadius: (e.radius ?? 0) * Math.min(width, height) + 'px'
@@ -64,7 +66,10 @@ export function composition(ctx) {
       layer.append(node)
       return node
     })
-    for (const row of rows) row.node = nodes[row.i]
+    for (const row of rows) {
+      row.node = nodes[row.i]
+      row.effect = accent(row.node, row.e)
+    }
     arrange(rows, data.layouts ?? [], ctx)
     source = data
   }
@@ -72,7 +77,8 @@ export function composition(ctx) {
   return t => {
     if (source !== ctx.data) mount(ctx.data)
     const poses = new Map()
-    for (const { e, from, to, node, origin, obstacles } of rows) {
+    for (const { e, from, to, node, origin, obstacles, effect } of rows) {
+      effect?.(Math.max(0, t - from))
       const p = pose(e, Math.max(0, t - from), Math.max(0, to - t))
       if (origin) { p.x += origin[0]; p.y += origin[1] }
       const parent = poses.get(e.follow)

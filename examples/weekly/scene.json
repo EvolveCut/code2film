@@ -1,0 +1,23 @@
+{
+  "bpm": 120,
+  "elements": [
+    { "id": "ink", "background": "#141615" },
+    { "id": "signal", "x": 0.055, "y": 0.061, "w": 0.01125, "h": 0.02, "radius": 0.01, "background": "#ff582f" },
+    { "id": "masthead", "text": "RIDE INDEX", "x": 0.077, "y": 0.047, "w": 0.22, "h": 0.05, "font": 0.024, "weight": 750, "tracking": 0.08, "color": "#f3efe3" },
+    { "id": "period", "text": "2026    /    52 WEEKS", "x": 0.65, "y": 0.047, "w": 0.295, "h": 0.05, "align": "right", "font": 0.022, "tracking": 0.08, "color": "#d4d4c9" },
+    { "id": "rule", "x": 0.055, "y": 0.12, "w": 0.89, "h": 0.0015, "background": "#555753" },
+    { "id": "question", "text": "这一年，哪一周", "align": "center", "x": 0.05, "y": 0.18, "w": 0.9, "h": 0.18, "font": 0.137, "weight": 800, "tracking": -0.045, "effect": "rise", "duration": 0.62, "color": "#f3efe3", "to": 2.25, "exit": { "duration": 0.3, "y": -0.04 } },
+    { "id": "verb", "text": "骑得最远？", "align": "center", "x": 0.05, "y": 0.36, "w": 0.9, "h": 0.18, "font": 0.137, "weight": 800, "tracking": -0.045, "effect": "rise", "duration": 0.62, "color": "#ff582f", "from": 0.1, "to": 2.35, "exit": { "duration": 0.3, "y": -0.04 } },
+    { "id": "distance", "text": "168.4", "effect": "roll", "duration": 2.1, "x": 0.048, "y": 0.135, "w": 0.372, "h": 0.25, "font": 0.238, "weight": 800, "tracking": -0.035, "color": "#f3efe3", "beat": 4.5, "enter": { "duration": 0.35, "y": 0.04 } },
+    { "id": "unit", "text": "km", "x": 0.433, "y": 0.268, "w": 0.12, "h": 0.1, "font": 0.062, "weight": 650, "color": "#ff582f", "from": 2.55, "enter": { "duration": 0.35 } },
+    { "id": "peak", "text": "第 36 周", "align": "right", "x": 0.65, "y": 0.172, "w": 0.295, "h": 0.096, "font": 0.074, "weight": 700, "color": "#f3efe3", "effect": "rise", "from": 3.7, "duration": 0.55 },
+    { "id": "period-label", "text": "全年单周骑行纪录", "align": "right", "x": 0.68, "y": 0.28, "w": 0.265, "h": 0.05, "font": 0.033, "color": "#aaa99e", "from": 4, "enter": { "duration": 0.35 } },
+    { "id": "weeks", "effect": "bars", "duration": 4.25, "values": [22,30,43,46,39,27,20,28,37,52,64,45,29,39,46,56,54,84,101,124,107,92,93,80,68,61,78,89,85,105,118,113,136,149,154,168.4,142,128,104,99,96,85,65,54,59,64,55,49,37,29,28,19], "x": 0.055, "y": 0.53, "w": 0.89, "h": 0.307, "color": "#ddded3", "accent": "#ff582f" },
+    { "id": "leader", "x": 0.6609, "y": 0.435, "w": 0.0012, "h": 0.081, "background": "#ff582f", "from": 3.95, "enter": { "duration": 0.27 } },
+    { "id": "tip", "x": 0.656, "y": 0.415, "w": 0.01125, "h": 0.02, "radius": 0.012, "background": "#ff582f", "from": 4.1, "enter": { "duration": 0.35, "scale": 0.3 } },
+    { "id": "base", "x": 0.055, "y": 0.86, "w": 0.89, "h": 0.0015, "background": "#555753" },
+    { "id": "start", "text": "01    /    JAN", "x": 0.055, "y": 0.879, "w": 0.19, "h": 0.06, "font": 0.022, "tracking": 0.09, "color": "#d4d4c9" },
+    { "id": "end", "text": "52    /    DEC", "x": 0.755, "y": 0.879, "w": 0.19, "h": 0.06, "align": "right", "font": 0.022, "tracking": 0.09, "color": "#d4d4c9" },
+    { "id": "source", "text": "每周骑行里程    /    模拟数据", "x": 0.3, "y": 0.879, "w": 0.4, "h": 0.06, "align": "center", "font": 0.023, "tracking": 0.05, "color": "#a09f94" }
+  ]
+}

@@ -18,12 +18,13 @@ export function inspectLayout(root, time) {
       if (text) {
         const range = document.createRange()
         range.selectNodeContents(node)
-        lines.push(...range.getClientRects())
+        if (style.overflow === 'hidden' || node.children.length) lines.push(rect)
+        else lines.push(...range.getClientRects())
       }
-      const solid = !['rgba(0, 0, 0, 0)', 'transparent'].includes(style.backgroundColor)
+      const solid = node.querySelector('i') !== null || !['rgba(0, 0, 0, 0)', 'transparent'].includes(style.backgroundColor)
       if (!text && !image && !solid) continue
       if ([rect, ...lines].some(r => r.left < area.left - 1 || r.top < area.top - 1 || r.right > area.right + 1 || r.bottom > area.bottom + 1) ||
-          (text && (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1))) {
+          (text && ((node.dataset.mask === 'rise' ? node.firstElementChild.offsetHeight : node.scrollHeight) > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1))) {
         report('overflow', id, 'outside frame or text box')
       }
       if (Number(style.opacity) > 0.9) {

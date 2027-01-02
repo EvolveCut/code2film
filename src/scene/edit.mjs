@@ -158,6 +158,7 @@ export function editScene(source, ops) {
         if (!changed.has(e.id) && !changed.has(e.follow) && !changed.has(e.after) && !obstacles.some(id => changed.has(id))) continue
         changed.add(e.id)
         times.add(from)
+        if (e.effect) times.add(Math.min(to, from + (e.duration ?? 1)))
         if (e.enter) times.add(from + e.enter.duration)
         if (e.exit) times.add(to - e.exit.duration)
         for (const k of e.keys ?? []) if (from + k.at <= to) times.add(from + k.at)
