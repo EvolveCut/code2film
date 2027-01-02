@@ -1,43 +1,99 @@
 # code2film
 
-Video from code, 2D and 3D: every frame is a function of its time. A
-scene is drawn with CSS, SVG, Canvas, WebGL or three.js, and in 3D it is a
-space a camera moves through. The same frame is the same picture
-however many times, and in whatever order, it is drawn.
+Build editable motion graphics and 3D scenes with JavaScript and JSON. Give
+a title an ID, move it by a quarter of a second, then check just the frames
+that could have changed. An agent can do this without reading the entire scene.
 
-**Status: early.** A scene can be previewed, checked and rendered to a
-video file. Tried on macOS only.
+[Watch the example and compare frameworks](https://evolvecut.app/code2film/) ·
+[Agent guide](SKILL.md) · [Examples](examples/) · [Apache-2.0](LICENSE)
 
-Install the public package or run a command directly with Node.js 22 or later.
+## Run the source version
 
-```bash
-npm install @evolvecut/code2film
-npx @evolvecut/code2film check scene.html
+The examples below target **main**. The published
+[`@evolvecut/code2film` 0.2.1](https://www.npmjs.com/package/@evolvecut/code2film)
+predates `inspect`, `edit` and `check --changed`.
+
+Use Node.js 22 or newer and a local Chrome, Chromium or Edge. MP4 export
+also requires FFmpeg with libx264. No model account or API key is required
+for local preview, checks or rendering. Only run scenes you trust. They
+contain executable JavaScript.
+
+```sh
+git clone https://github.com/EvolveCut/code2film.git
+cd code2film
+npm ci
+node bin/code2film.mjs preview examples/weekly/scene.html
 ```
 
-The command remains `code2film`. Inside scene HTML the renderer still resolves
-`code2film` and `code2film/…` through its import map.
+In a second terminal, from the repository root, try an edit on a copy
+(macOS or Linux). The revision protects against stale writes.
 
-From a source checkout:
-
-```bash
-npm install
-node bin/code2film.mjs preview examples/orbit/scene.html
-node bin/code2film.mjs check   examples/orbit/scene.html
-node bin/code2film.mjs render  examples/orbit/scene.html -o orbit.mp4
+```sh
+work=$(mktemp -d)
+cp examples/weekly/scene.* "$work/"
+scene="$work/scene.html"
+node bin/code2film.mjs inspect "$scene" --ids=question,verb --fields=text,color
+node bin/code2film.mjs inspect "$scene" | node -e '
+  const {rev} = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+  console.log(JSON.stringify({rev, ops: [{id:"verb", set:{text:"骑行最远？",from:0.25,to:2.25}}]}))
+' | node bin/code2film.mjs edit "$scene" > "$work/change.json"
+node bin/code2film.mjs check "$scene" --changed < "$work/change.json"
+node bin/code2film.mjs render "$scene" -o "$work/weekly.mp4"
 ```
 
-`check` and `render` draw the scene in a Chrome, Chromium or Edge already on
-the machine (`--browser=<path>` or `CODE2FILM_BROWSER`); `render` hands the
-frames to `ffmpeg` (`--ffmpeg=<path>` or `CODE2FILM_FFMPEG`). Nothing is
-downloaded.
+Use `--browser=<path>` or `CODE2FILM_BROWSER` and `--ffmpeg=<path>` or
+`CODE2FILM_FFMPEG` to select the executables. The CLI uses local tools.
 
-Examples include `examples/product` (a chilled can under studio lights),
-`examples/orbit` (one object, one orbit) and
-`examples/blockout` (a white model: a figure with named bones walks a path
-with a recorded walk, puts its hand on a button by IK, looks at it and
-waves with a recorded wave; the camera moves between keys and cuts; both
-are data in `scene.json` beside the scene).
+## How scenes work
+
+- **Describe the picture.** [Typography](examples/typography/) uses a four-line
+  HTML entry point and a JSON file. Array order sets paint order. Edit text,
+  image focus, position, colour and keyframes by ID.
+- **Arrange the motion.** Use beats, staggered starts, relative timing,
+  loops and followers. Layout groups reserve space for captions. Animated
+  weights let one image expand while the others stay in view.
+- **Choose a drawing method.** [Canvas](examples/approval/),
+  [3D camera moves](examples/orbit/), [optics](examples/optics/),
+  [product lighting](examples/product/) and [character blocking](examples/blockout/)
+  share the same seekable clock. Use `channel(keys)(t)` for scalar or vector
+  animation across CSS, Canvas, WebGL and three.js.
+- **Review a change.** `check` redraws sample frames forward, backward and
+  after reloading. It reports rendering errors, pixel differences and flat
+  frames. Structured layouts also report overflow, possible occlusion and
+  failed avoidance. Review warnings visually. For changes to scripts, assets
+  or custom dependencies, run the full check.
+
+## What we measured
+
+Local macOS runs. These are **within-project comparisons**. HyperFrames and
+Remotion were not benchmarked.
+
+| Task | Baseline | Targeted workflow | Result |
+| --- | ---: | ---: | --- |
+| Edit an ad’s title, crop focus, grid gap and product timing | 7,554 text tokens | 513 text tokens | Same final scene, 3 tool calls per path |
+| Recheck a title edit in the 7-second weekly chart | 210 frames | 68 frames | All 66 changed frames included |
+| Check six examples for repeatability | 86 sampled frames | 3 draws per frame | No pixel mismatches in this run |
+
+The first comparison uses the EvolveCut agent tools on the same scene.
+Full-file read, rewrite and reread used 2,827 input and 4,727 output tokens.
+Field selection, batch editing and rereading used 175 and 338. Counts use
+`o200k_base` and exclude tool definitions, system prompts, images and model
+reasoning. They measure tool traffic, not end-to-end cost. See
+[measurement notes](docs/TECH.md#13-结构化动画和局部复核).
+
+## code2film, HyperFrames and Remotion
+
+| Workflow | code2film (main) | [HyperFrames](https://github.com/heygen-com/hyperframes) | [Remotion](https://www.remotion.dev/docs/) |
+| --- | --- | --- | --- |
+| Authoring | HTML module plus optional JSON elements | HTML compositions, CSS and JavaScript | React components and compositions |
+| Timing | Seconds, beats, keyframes and `draw(t, ctx)` | [Timed HTML clips and seekable timelines](https://hyperframes.heygen.com/help) | [`useCurrentFrame()`](https://www.remotion.dev/docs/use-current-frame) and sequences |
+| Change a title | Inspect its ID and submit a revision-checked patch | Edit the HTML or an exposed variable | Pass [input props](https://www.remotion.dev/docs/parametrized-rendering) to a component |
+| Review | Preview and check affected intervals from an edit receipt | Lint, browser preview and snapshots | Studio, Player and [renderStill()](https://www.remotion.dev/docs/renderer/render-still) |
+
+Choose code2film for data-driven edits and frame checks, HyperFrames for
+an HTML-first editing workflow, or Remotion to reuse React components
+and embed a player in a React app. These are typical workflows, not
+exclusive capabilities.
 
 ## preview
 
@@ -65,8 +121,7 @@ done again. The scene's file is written at once and the scene reloads.
 
 Every frame is drawn, captured as a PNG and encoded in order: H.264 in an
 `.mp4`, tagged Rec. 709 (`--crf=16` by default). A frame that throws stops
-the render and leaves no file. On the same machine two renders of a scene
-give the same file.
+the render and leaves no file. Use `check` to test frame repeatability on the rendering machine.
 
 ## A scene
 
@@ -194,7 +249,7 @@ looks actions up the same way and writes their names into the scene's data.
 - The same pixels on another machine: a different graphics card may differ
   by a little.
 - Camera moves written as moves (push, pan, orbit, focus pull), exportable on
-  their own; an easing for each key; objects' own states in the data.
+  their own.
 - VRM characters; feet held to the floor while a recorded motion is mixed
   with another; hands and fingers; a recorded walk bent round a tight corner.
 - Readiness per frame, for content that settles after each camera move.
@@ -204,10 +259,6 @@ looks actions up the same way and writes their names into the scene's data.
   object by hand.
 - Gaussian splats as a second kind of content: each loaded model an object
   of its own, chosen like a mesh.
-
-## Licence
-
-Apache-2.0. three.js is MIT.
 
 ## License and integrations
 
