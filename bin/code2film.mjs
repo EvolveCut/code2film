@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // code2film <command> <scene.html>
+import { sceneData } from '../src/cli/edit.mjs'
 import { preview } from '../src/cli/preview.mjs'
 import { render } from '../src/cli/render.mjs'
 import { check } from '../src/cli/check.mjs'
@@ -17,6 +18,11 @@ if (option('packs')) process.env.CODE2FILM_PACKS = option('packs')
 
 const usage = `code2film preview <scene.html> [--port=4400] [--no-open]
     the scene in a browser: play it, step through it, pick its objects
+code2film inspect <scene.html> [--track=shots|acts|objects/<id> --start=0 --count=8]
+    revision and track lengths, or a zero-based slice
+code2film edit <scene.html> [--dry-run]
+    stdin {"rev":"...","ops":[["shots",2,{"fov":35}],["acts",1,0,{"from":2,"look":"hero"}]]}
+    [track,index,patch] (null removes field) or [track,index,deleteCount,...rows]
 code2film render <scene.html> -o <file.mp4> [--crf=16]
     the scene as a video file (H.264)
 code2film check <scene.html> [--frames=12,48] [--json]
@@ -41,7 +47,14 @@ render and check use a Chrome, Chromium or Edge already on the machine
 or CODE2FILM_FFMPEG).`
 
 try {
-  if (command === 'preview' && file) {
+  if ((command === 'inspect' || command === 'edit') && file) {
+    const allowed = command === 'edit' ? /^--dry-run$/ : /^--(track|start|count)=.+$/
+    if (rest.some(a => a !== file && !allowed.test(a))) throw new Error('Unexpected scene data option')
+    console.log(JSON.stringify(sceneData(file, {
+      select: option('track'), start: Number(option('start') ?? 0), count: Number(option('count') ?? 8),
+      edit: command === 'edit', dry: flags.has('--dry-run')
+    })))
+  } else if (command === 'preview' && file) {
     await preview(file, { port: Number(option('port') ?? 4400), open: !flags.has('--no-open') })
   } else if (command === 'render' && file) {
     const tty = process.stderr.isTTY

@@ -27,6 +27,8 @@ Key patterns:
 
 Code builds/loads the set once in `setup(ctx)`; time-varying data (`recorded`, `acts`, `objects`, `shots`, `mounts`, `speed`) lives in `scene.json` beside `scene.html`.
 
+For existing scenes use `code2film inspect scene.html` for revision and lengths, then `--track=shots --start=2 --count=1` for just the needed rows (also `acts`, `objects/<id>`). Pipe `{"rev":"<latest rev>","ops":[["shots",2,{"fov":35}],["acts",1,{"from":4}]]}` to `code2film edit scene.html`. Indices are zero-based, applied in order. Null removes a field. Use `[track,index,deleteCount,...newRows]` to splice. On conflict reread affected rows. Use `--dry-run` for structural checks and `check` for the resulting scene.
+
 ```html
 <canvas id="space"></canvas>
 <script type="module">

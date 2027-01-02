@@ -2,7 +2,13 @@
 
 代码位于独立仓库 EvolveCut/code2film。架构在 `Architecture.md`，做法在 `TECH.md`。做完一条就从这里删掉，把现状写进那两份。
 
-## 按顺序做
+## 优先推进 AI 编排与局部编辑
+
+1. 用同一场景比较读取、编排、修订和复核所需的上下文与调用次数。已有 `inspect` 分轨分页和 `edit` 批量写入，下一步支持按时间定位、跨轨调时和局部复核。
+2. 统一物体、镜头和场景参数的曲线与关键帧，保留按任意帧求值。补资源就绪与乱序取帧检查。
+3. 验证独立运行时与 EvolveCut 的实际调用链。以下角色、画法、特效等扩展按需安排。
+
+## 分层待办
 
 从下往上：每一层只靠它下面已经做完的。动漫引擎的分层与估计在 TECH §8。EvolveCut 的 **3D 动态设计**（`docs/evolvecut/TODO.md`「以后」）也建在这里，只用到一到三层。
 
@@ -56,7 +62,6 @@
 
 ## 发出去之前
 
-- 拆回自己的仓库：`git subtree split --prefix code2film` 带着历史拆出去，EvolveCut 改经 npm 的版本用它；`boundaries.mjs` 第 6 条守住了它不引 EvolveCut。仓库外的旧副本 `EvolveCut/spaceframes/` 到时删掉。
 - 在没装 EvolveCut 的另一台机器上跑通 `preview`、`check`、`render`。
 - 定浏览器怎么来：现在用机器上已有的，版本不固定；固定一个版本才有跨机器可比的像素。
 - Linux（没有显卡的服务器上是软件渲染，慢多少要量）与 Windows。

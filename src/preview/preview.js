@@ -228,32 +228,40 @@ touch.addEventListener('wheel', e => {
 // there (shots.js) has them listed here; Key here writes the view on the
 // page as the key of this moment. Every writing can be undone.
 
-let data = {}
+let data = {}, revision = null
 let wrote = null   // what to say when the scene comes back from a writing of ours
 const undone = [], redone = []   // the data's texts before each writing, and after each undoing
 const seconds = f => Math.round((f / film.fps) * 1000) / 1000
 
 async function readData() {
-  try { data = await (await fetch('/__data')).json() } catch { data = {} }
+  const got = await fetch('/__data')
+  const next = got.headers.get('x-revision')
+  if (next !== revision) undone.length = redone.length = 0
+  revision = got.ok ? next : null
+  data = got.ok ? await got.json() : {}
   listKeys()
 }
-async function write(next, said) {
-  const got = await fetch('/__data', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) })
+async function write(next, said, remember) {
+  const got = await fetch('/__data', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-revision': revision }, body: JSON.stringify(next) })
   if (!got.ok) return status(`Not written: ${await got.text()}`, true)
+  remember()
+  revision = got.headers.get('x-revision')
   data = next
   listKeys()
-  // The file's change reloads the scene (/__events), which says this then
   wrote = said
 }
 function change(next, said) {
-  undone.push(JSON.stringify(data))
-  redone.length = 0
-  return write(next, said)
+  return write(next, said, () => {
+    undone.push(JSON.stringify(data))
+    redone.length = 0
+  })
 }
 function back(from, to, said) {
   if (!from.length) return
-  to.push(JSON.stringify(data))
-  return write(JSON.parse(from.pop()), said)
+  return write(JSON.parse(from.at(-1)), said, () => {
+    to.push(JSON.stringify(data))
+    from.pop()
+  })
 }
 $('undo').onclick = () => back(undone, redone, 'Undone')
 $('redo').onclick = () => back(redone, undone, 'Done again')

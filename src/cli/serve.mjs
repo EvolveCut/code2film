@@ -1,3 +1,4 @@
+import { revision, save } from './data.mjs'
 // The scene served to a browser, on this machine only (preview, render and
 // check all read it from here).
 //   /                    the preview page (src/preview)
@@ -63,15 +64,6 @@ const framePage = ({ markup, scripts }) => `<!doctype html>
 <script type="module" src="/@sf/runtime.js"></script>
 `
 
-// The data as its file's text: one line for each thing in a list (a key of
-// the shots, an act), so a person or an AI changes one line
-function written(data) {
-  const line = v => JSON.stringify(v).replace(/([,:])(?=(?:[^"]*"[^"]*")*[^"]*$)/g, '$1 ').replace(/^\{(.+)\}$/, '{ $1 }')
-  const parts = Object.entries(data).map(([k, v]) =>
-    Array.isArray(v) && v.length ? `  ${JSON.stringify(k)}: [\n${v.map(item => `    ${line(item)}`).join(',\n')}\n  ]` : `  ${JSON.stringify(k)}: ${line(v)}`)
-  return `{\n${parts.join(',\n')}\n}\n`
-}
-
 // port 0: any free one
 export async function serve(file, { port = 0 } = {}) {
   const scene = path.resolve(file)
@@ -116,17 +108,16 @@ export async function serve(file, { port = 0 } = {}) {
         let data = null
         try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch (e) { return send(res, 400, `not JSON: ${e.message}`) }
         if (!data || typeof data !== 'object' || Array.isArray(data)) return send(res, 400, 'the scene\'s data is one object')
-        // Whole or not at all: written beside it, then put in its place
-        const half = `${dataFile}.${process.pid}.tmp`
-        fs.writeFileSync(half, written(data))
-        fs.renameSync(half, dataFile)
+        try {
+          res.setHeader('x-revision', save(dataFile, data, req.headers['x-revision']))
+        } catch (e) { return send(res, 409, e.message) }
         send(res, 204, '')
       })
       return
     }
     if (pathname === '/__data') {
-      if (!fs.existsSync(dataFile)) return send(res, 200, '{}', TYPES['.json'])
-      const text = fs.readFileSync(dataFile, 'utf8')
+      const text = fs.existsSync(dataFile) ? fs.readFileSync(dataFile, 'utf8') : '{}'
+      res.setHeader('x-revision', revision(text))
       try { JSON.parse(text) } catch (e) { return send(res, 422, `${path.basename(dataFile)} is not JSON: ${e.message}`) }
       return send(res, 200, text, TYPES['.json'])
     }
