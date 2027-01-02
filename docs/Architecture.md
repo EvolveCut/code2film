@@ -31,6 +31,7 @@ bin/code2film.mjs            src/preview/                    src/browser/
 | `src/browser/runtime.js` | 场景的一面，只做宿主的事：服务给的页面、`film`、`/__data`、`/__action/`；加载场景的模块、调 `setup`、按帧调 `draw`；对外是 `window.SF` |
 | `src/browser/viewer.js` | 看的人自己的视角，在页面里算（自由视角、跟随、装在物体里、机位、手持 `held` TECH §10、把视角写成关键帧 `keyAt`）。接手时继承这一刻成片相机的绑定（`in`/`by`）。code2film 的预览与 EvolveCut 的 3D 视口都只发命令 |
 | `src/browser/stage.js` | `import { stage } from 'code2film'`。按片子的尺寸建 renderer、scene、camera，定色彩空间、tone mapping、棚拍环境光；`load(url)` 加载 `.glb` 场景与道具（保留节点树与投影）；物体的列出、点取、描述、画框；画看的人的视角、机位的小取景框、景深；把自己登记给 `core.js` |
+| `src/browser/product.js` | `code2film/product.js`。商品棚拍的条形柔光箱环境、带环绕贴图的旋转体、圆柱表面凝露与易拉罐。用法见 `examples/product/scene.html` |
 | `src/browser/figure.js` | `code2film/figure.js`。白模的人偶：VRM 人体骨骼的名字（`hips`、`leftUpperArm`…），左是 +x、面朝 +z、站在 y = 0，静止时骨骼不转、手臂下垂；记下与混合姿态。摆它的代码以后摆 VRM 角色也一样 |
 | `src/browser/ik.js` | `code2film/ik.js`。四肢两节 IK（`reach`），够不着就伸直；`point`、`turnTo` 给重定向用 |
 | `src/browser/mocap.js` | `code2film/mocap.js`。动捕重定向：BVH 或 glTF 的一段动作套到人偶上（TECH §8.8）；`action(名字, 人偶)` 取动作包里的动作。姿态只由问的时间定，不留状态 |

@@ -32,7 +32,8 @@ the machine (`--browser=<path>` or `CODE2FILM_BROWSER`); `render` hands the
 frames to `ffmpeg` (`--ffmpeg=<path>` or `CODE2FILM_FFMPEG`). Nothing is
 downloaded.
 
-Two examples: `examples/orbit` (one object, one orbit) and
+Examples include `examples/product` (a chilled can under studio lights),
+`examples/orbit` (one object, one orbit) and
 `examples/blockout` (a white model: a figure with named bones walks a path
 with a recorded walk, puts its hand on a button by IK, looks at it and
 waves with a recorded wave; the camera moves between keys and cuts; both
