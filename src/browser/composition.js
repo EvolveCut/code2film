@@ -56,6 +56,9 @@ export function composition(ctx) {
         font: (e.weight ?? 500) + ' ' + (e.font ?? 0.06) * Math.min(width, height) + 'px/1.1 system-ui',
         borderRadius: (e.radius ?? 0) * Math.min(width, height) + 'px'
       })
+      // Keep animated glyphs on the same compositing path across opaque
+      // and translucent frames, even when the first seek lands after entry.
+      if (e.enter || e.exit || e.keys || e.follow) node.style.willChange = 'transform, opacity'
       layer.append(node)
       return node
     })
