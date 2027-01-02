@@ -16,6 +16,7 @@
 // EvolveCut's clip runtime is built on too; this is only the host: the page the
 // server gives, the film, the data, the actions of the action packs.
 
+import { inspectLayout } from './inspect-layout.js'
 import { configure, drawFrame, mulberry32, objects, real, runAsync, settled, timeline } from './core.js'
 
 const boot = window.__sfBoot
@@ -105,6 +106,7 @@ const api = {
   get errors() { return [...errors] },
   frame,
   ...objects(frame, () => shown),
+  layout: () => inspectLayout(root, shown / film.fps),
   // What the last frame asked for is on the page: fonts loaded, pictures
   // decoded, one repaint. Whoever captures the frame waits for this
   settled: () => settled((src, e) => fail(`picture ${src}`, e))

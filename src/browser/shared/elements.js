@@ -1,9 +1,11 @@
 // Pure scene data shared by renderers, editor and CLI. Bounds and offsets
 // are fractions of the stage. All resolved times are clip seconds.
+import { groups } from './layout.js'
+
 const finite = Number.isFinite
 const record = v => v && typeof v === 'object' && !Array.isArray(v)
 const properties = ['x', 'y', 'scale', 'rotate', 'opacity']
-const fields = new Set(['id', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
+const fields = new Set(['id', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
   'from', 'to', 'enter', 'exit', 'loop', 'keys', 'follow', 'after', 'delay', 'beat'])
 
 export function elements(data) {
@@ -52,6 +54,20 @@ export function elements(data) {
     if (e.beat !== undefined) start = e.beat * 60 / bpm
     if (e.after !== undefined) start = resolve(e.after).to
     if (e.follow !== undefined) resolve(e.follow)
+    if (e.avoid !== 'auto' && !Array.isArray(e.avoid ?? [])) fail('avoid must be auto or list element IDs')
+    if ('gap' in e && (!finite(e.gap) || e.gap < 0)) fail('invalid gap')
+    // Automatic labels avoid foreground content regardless of paint order.
+    // Earlier automatic labels have priority. A background filling the
+    // stage is a surface, not an obstacle.
+    row.obstacles = e.avoid ?? []
+    if (e.avoid === 'auto') {
+      row.obstacles = data.elements.filter((other, j) => {
+        if (j === i || other.follow === id || other.after === id) return false
+        if (other.avoid === 'auto' && j > i) return false
+        return other.text || other.image || (other.background && (other.w ?? 1) * (other.h ?? 1) < 0.8)
+      }).map(other => other.id)
+    }
+    for (const other of row.obstacles) resolve(other)
     const from = start + (e.delay ?? 0), to = e.to ?? Infinity
     if (!finite(from) || from < 0 || to <= from) fail('invalid interval, after requires a finite end')
     if (e.exit && !finite(to)) fail('exit needs to')
@@ -62,6 +78,7 @@ export function elements(data) {
     return row
   }
   for (const id of byId.keys()) resolve(id)
+  groups(data)
   return sorted
 }
 

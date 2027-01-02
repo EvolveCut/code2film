@@ -62,7 +62,9 @@ export async function openBrowser({ browser, timeout = 30000 } = {}) {
   const child = spawn(bin, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
-    '--force-device-scale-factor=1', '--disable-extensions', 'about:blank'
+    // Pin CSS rasterization for repeatable downsampled photos across
+    // page loads. WebGL still uses the selected graphics device.
+    '--disable-gpu-rasterization', '--force-device-scale-factor=1', '--disable-extensions', 'about:blank'
   ], { stdio: ['ignore', 'ignore', 'pipe'] })
 
   const close = () => {

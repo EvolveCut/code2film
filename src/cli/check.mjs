@@ -41,7 +41,7 @@ export async function check(file, { browser, samples = 8, frames = [], seconds =
     const which = [...selected].sort((a, b) => a - b)
     const seen = new Map(which.map(f => [f, []]))
     const times = []
-    let first = null
+    const reported = new Set()
 
     const pass = async order => {
       for (const f of order) {
@@ -49,7 +49,15 @@ export async function check(file, { browser, samples = 8, frames = [], seconds =
         const png = await scene.frame(f)
         times.push({ f, ms: performance.now() - t0 })
         seen.get(f).push(hash(png))
-        if (f === 0) first ??= png
+        if (seen.get(f).length === 1) {
+          if (blank(png)) problem('warning', 'blank', 'frame ' + f + ' is a single colour')
+          for (const issue of await scene.evaluate('SF.layout()')) {
+            const key = JSON.stringify([issue.check, issue.id, issue.detail])
+            if (reported.has(key)) continue
+            reported.add(key)
+            problem('warning', issue.check, issue.id + ' at ' + issue.time.toFixed(3) + 's: ' + issue.detail)
+          }
+        }
       }
     }
     await pass(which)
@@ -65,7 +73,6 @@ export async function check(file, { browser, samples = 8, frames = [], seconds =
     for (const [f, hashes] of seen) {
       if (new Set(hashes).size > 1) problem('error', 'same', `frame ${f} is not always the same picture (${hashes.join(', ')}): something in it depends on what was drawn before`)
     }
-    if (first && blank(first)) problem('warning', 'first', 'the first frame is one flat colour: a film that opens on this scene opens on nothing')
 
     // The first drawing of each page compiles and uploads: not a frame's own time
     const steady = times.slice(1).filter((_, i) => i !== which.length * 2 - 1).map(t => t.ms).sort((a, b) => a - b)

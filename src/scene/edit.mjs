@@ -150,9 +150,12 @@ export function editScene(source, ops) {
   for (const name of names) validate(name, track(data, name))
   const result = {}
   if (changed.size) {
+    for (const g of data.layouts ?? []) {
+      if ([...g.ids, ...(g.avoid ?? [])].some(id => changed.has(id))) for (const id of g.ids) changed.add(id)
+    }
     for (const scene of [source, data]) {
-      for (const { e, from, to } of elements(scene)) {
-        if (!changed.has(e.id) && !changed.has(e.follow) && !changed.has(e.after)) continue
+      for (const { e, from, to, obstacles } of elements(scene)) {
+        if (!changed.has(e.id) && !changed.has(e.follow) && !changed.has(e.after) && !obstacles.some(id => changed.has(id))) continue
         changed.add(e.id)
         times.add(from)
         if (e.enter) times.add(from + e.enter.duration)

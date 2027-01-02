@@ -9,6 +9,8 @@ Every frame of a `code2film` scene is a pure function of time `t` (`scene.html` 
 
 For text, images and graphic shapes, start with `examples/typography`. Re-export `setup, draw` from `code2film/composition.js` and put `elements` in the scene JSON in paint order. Each has a unique `id`, optional `text` or local `image`, `color`, `background`, `x,y,w,h` as stage fractions, `font,radius` as fractions of the shorter edge. Choose one start: `from` seconds, `beat` at scene `bpm`, or `after` an ID with finite `to`. Default start is index × scene `stagger`. Add `delay` seconds. `follow` offsets from another ID. `enter` and `exit` fade over `duration` with optional x/y offsets, scale and rotation (`rotate`, degrees). `keys` use local `at` seconds and x/y/scale/rotate/opacity. `loop` repeats keys every N seconds. Inspect `--track=elements/title`, patch with `{"id":"title","set":{"text":"New line"}}` inside ops. A null field removes it.
 
+Use `layouts:[{ids:["photo","title"],axis:"auto",safe:true,avoidBand:true,gap:0.04}]` to fit a row or column inside the safe area. Optional x,y,w,h are relative to that area, gap to the shorter stage edge. Group align is start, center or end. The group can avoid a list of fixed element IDs. Its members' x/y are offsets. For moving labels use `avoid:"auto"` for foreground obstacles or `avoid:["hero"]` for explicit IDs, plus safe and avoidBand as needed. The subtitle band comes from the host. Check overflow, overlap, avoidance and flat-frame warnings at entry, hold and exit. Inspect transitions in motion too.
+
 ## 1. Build Static Props & Architectural Sets (`code2film model`)
 
 Write a `.model` script (`set.model`) and compile it to a watertight manifold `.glb` + optional 4-view PNG preview:
