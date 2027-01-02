@@ -1,5 +1,6 @@
 // Shared by the CLI and editing hosts. Input belongs to the caller.
 // Mutate only a detached copy of the scene; the host owns locks and persistence.
+import { elements, editElement } from '../browser/shared/elements.js'
 import { clock } from '../browser/shared/clock.js'
 
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -126,6 +127,7 @@ function apply(data, op, mark) {
 export function editScene(source, ops) {
   const data = structuredClone(source)
   if (!Array.isArray(ops) || !ops.length) throw new Error('Expected nonempty ops')
+  const changed = new Set()
   const names = new Set(), shifts = [], times = new Set()
   const speed = clock(data.speed)
   function mark(name, row) {
@@ -138,12 +140,29 @@ export function editScene(source, ops) {
   }
   for (const [i, op] of structuredClone(ops).entries()) {
     try {
-      if (object(op)) shifts.push(shift(data, op, names, mark))
+      if (object(op) && Object.hasOwn(op, 'id')) {
+        editElement(data, op)
+        changed.add(op.id)
+      } else if (object(op)) shifts.push(shift(data, op, names, mark))
       else names.add(apply(data, op, mark))
     } catch (e) { throw new Error('ops[' + i + ']: ' + e.message) }
   }
   for (const name of names) validate(name, track(data, name))
   const result = {}
+  if (changed.size) {
+    for (const scene of [source, data]) {
+      for (const { e, from, to } of elements(scene)) {
+        if (!changed.has(e.id) && !changed.has(e.follow) && !changed.has(e.after)) continue
+        changed.add(e.id)
+        times.add(from)
+        if (e.enter) times.add(from + e.enter.duration)
+        if (e.exit) times.add(to - e.exit.duration)
+        for (const k of e.keys ?? []) if (from + k.at <= to) times.add(from + k.at)
+        if (Number.isFinite(to)) times.add(to)
+      }
+    }
+    result.affected = [...changed]
+  }
   const sorted = [...times].sort((a, b) => a - b)
   if (sorted.length > 12) {
     result.seconds = Array.from({ length: 12 }, (_, i) => sorted[Math.round(i * (sorted.length - 1) / 11)])
@@ -156,6 +175,12 @@ export function editScene(source, ops) {
 export function inspectScene(data, { select, start = 0, count = 8, range } = {}) {
   if (select !== undefined && typeof select !== 'string') throw new Error('Expected track name')
   if (!index(start) || !index(count)) throw new Error('Invalid slice')
+  if (select === 'elements' || select?.startsWith('elements/') || (select === undefined && range && data.elements && !tracks(data).length)) {
+    if (range !== undefined) validateRange(range)
+    const rows = elements(data).filter(({ e, from, to }) =>
+      (select === 'elements' || e.id === select.slice(9)) && (!range || (from < range[1] && to > range[0])))
+    return { length: rows.length, start, rows: rows.slice(start, start + count).map(r => r.e) }
+  }
   if (range !== undefined) {
     const rows = []
     let length = 0
@@ -169,5 +194,7 @@ export function inspectScene(data, { select, start = 0, count = 8, range } = {})
     if (start > rows.length) throw new Error('Invalid slice')
     return { length: rows.length, start, rows: rows.slice(start, start + count) }
   }
-  return { lengths: Object.fromEntries(tracks(data).map(n => [n, track(data, n).length])) }
+  const lengths = Object.fromEntries(tracks(data).map(n => [n, track(data, n).length]))
+  if (data.elements) lengths.elements = elements(data).length
+  return { lengths }
 }

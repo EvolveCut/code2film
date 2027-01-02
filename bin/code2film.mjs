@@ -19,11 +19,13 @@ if (option('packs')) process.env.CODE2FILM_PACKS = option('packs')
 const usage = `code2film preview <scene.html> [--port=4400] [--no-open]
     the scene in a browser: play it, step through it, pick its objects
 code2film inspect <scene.html> [--track=shots|acts|objects/<id>] [--range=2,4] [--start=0 --count=8]
+    --track=elements or elements/<id> returns elements overlapping the range
     --resolved runs the scene for overlapping acts [index,from,to,row] in clip seconds
     revision and lengths or slice. Range selects starts in clip seconds [from,to)
     and returns [track,index,clipSecond,row]. linked counts nonnumeric starts skipped.
 code2film edit <scene.html> [--dry-run]
     stdin {"rev":"...","ops":[["shots",2,{"fov":35}],["acts",1,0,{"from":2,"look":"hero"}]]}
+    {"id":"title","set":{"text":"Hello","color":"#fff"}} patches one element
     [track,index,patch] (null removes field) or [track,index,deleteCount,...rows]
     {"shift":0.5,"range":[2,4],"tracks":["shots","acts"]} moves starts and numeric
     ends by clip seconds. Omit tracks for all. Relative anchors stay linked.
