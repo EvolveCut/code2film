@@ -1,5 +1,6 @@
 // Shared by the CLI and editing hosts. Input belongs to the caller.
 // Mutate only a detached copy of the scene; the host owns locks and persistence.
+import { gridKeys } from '../browser/shared/grid.js'
 import { validCurve } from '../browser/shared/curves.js'
 import { elements, editElement } from '../browser/shared/elements.js'
 import { clock } from '../browser/shared/clock.js'
@@ -145,6 +146,16 @@ export function editScene(source, ops) {
       if (object(op) && Object.hasOwn(op, 'id')) {
         editElement(data, op)
         changed.add(op.id)
+      } else if (object(op) && Object.hasOwn(op, 'layout')) {
+        const g = data.layouts?.find(group => group.id === op.layout)
+        if (!g || typeof op.layout !== 'string' || !object(op.set) || Object.keys(op).some(k => k !== 'layout' && k !== 'set')) throw new Error('Expected {layout,set}')
+        for (const [key, value] of Object.entries(op.set)) {
+          if (!['weights','axis','gap','x','y','w','h','safe','avoid','avoidBand','align'].includes(key)) throw new Error('Unknown layout field ' + key)
+          if (value === null) delete g[key]
+          else g[key] = value
+        }
+        for (const id of g.ids) changed.add(id)
+        if (g.weights) for (const key of gridKeys(g, data.bpm)) times.add(key.at)
       } else if (object(op)) shifts.push(shift(data, op, names, mark))
       else names.add(apply(data, op, mark))
     } catch (e) { throw new Error('ops[' + i + ']: ' + e.message) }
@@ -153,6 +164,7 @@ export function editScene(source, ops) {
   const result = {}
   if (changed.size) {
     const intervals = []
+    elements(data)
     for (const g of data.layouts ?? []) {
       if ([...g.ids, ...(g.avoid ?? [])].some(id => changed.has(id))) for (const id of g.ids) changed.add(id)
     }
@@ -206,6 +218,11 @@ export function inspectScene(data, { select, start = 0, count = 8, range, ids, f
   }
   if (select !== undefined && typeof select !== 'string') throw new Error('Expected track name')
   if (!index(start) || !index(count)) throw new Error('Invalid slice')
+  if (select === 'layouts' || select?.startsWith('layouts/')) {
+    if (range) throw new Error('Layouts are defined for the whole scene')
+    const rows = (data.layouts ?? []).filter(g => select === 'layouts' || g.id === select.slice(8))
+    return { length: rows.length, start, rows: rows.slice(start, start + count) }
+  }
   if (select === 'elements' || select?.startsWith('elements/') || (select === undefined && range && data.elements && !tracks(data).length)) {
     if (range !== undefined) validateRange(range)
     const all = elements(data)
@@ -236,6 +253,7 @@ export function inspectScene(data, { select, start = 0, count = 8, range, ids, f
     return { length: rows.length, start, rows: rows.slice(start, start + count) }
   }
   const lengths = Object.fromEntries(tracks(data).map(n => [n, track(data, n).length]))
+  if (data.layouts) lengths.layouts = data.layouts.length
   if (data.elements) lengths.elements = elements(data).length
   return { lengths }
 }

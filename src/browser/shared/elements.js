@@ -6,10 +6,12 @@ import { groups } from './layout.js'
 const finite = Number.isFinite
 const record = v => v && typeof v === 'object' && !Array.isArray(v)
 const properties = ['x', 'y', 'scale', 'rotate', 'opacity']
-const fields = new Set(['id', 'ease', 'effect', 'duration', 'values', 'accent', 'tracking', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
+const fields = new Set(['id', 'fit', 'focus', 'ease', 'effect', 'duration', 'values', 'accent', 'tracking', 'avoid', 'avoidBand', 'safe', 'gap', 'text', 'image', 'color', 'background', 'font', 'weight', 'align', 'radius', 'w', 'h', ...properties,
   'from', 'to', 'enter', 'exit', 'loop', 'keys', 'follow', 'after', 'delay', 'beat'])
 
 export function elements(data) {
+  if (data.frame !== undefined && !['stage', 'safe', 'aboveCaptions'].includes(data.frame)) throw new Error('Expected stage, safe or aboveCaptions')
+  if (data.background !== undefined && typeof data.background !== 'string') throw new Error('Expected a background colour')
   if (!Array.isArray(data.elements)) throw new Error('Expected elements array')
   const { bpm = 120, stagger = 0 } = data
   if (!finite(bpm) || bpm <= 0 || !finite(stagger) || stagger < 0) throw new Error('Invalid bpm or stagger')
@@ -31,6 +33,8 @@ export function elements(data) {
       if (e.effect === 'roll' && (!e.text || !/^[0-9,.]+$/.test(e.text) || !/\d/.test(e.text) || e.text.length > 15)) fail('roll requires numeric text')
       if (e.effect === 'bars' && (e.text || !Array.isArray(e.values) || !e.values.length || e.values.length > 2048 || !e.values.every(v => finite(v) && v >= 0) || !e.values.some(v => v > 0))) fail('bars requires nonnegative values and a positive peak')
     }
+    if (e.fit !== undefined && (!e.image || !['contain', 'cover'].includes(e.fit))) fail('expected image fit contain or cover')
+    if (e.focus !== undefined && (!e.image || !Array.isArray(e.focus) || e.focus.length !== 2 || !e.focus.every(n => finite(n) && n >= 0 && n <= 1))) fail('expected focus [x,y] in 0..1')
     if (e.image && e.text !== undefined) fail('choose text or image')
     if (e.image && /^(?:[a-z]+:|[/\\])|(?:^|[/\\])\.\.(?:[/\\]|$)/i.test(e.image)) fail('use a local image path')
     if (e.align !== undefined && !['left', 'center', 'right'].includes(e.align)) fail('invalid alignment')

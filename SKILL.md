@@ -11,6 +11,8 @@ For text, images and graphic shapes, start with `examples/typography`. Re-export
 
 Use `layouts:[{ids:["photo","title"],axis:"auto",safe:true,avoidBand:true,gap:0.04}]` to fit a row or column inside the safe area. Optional x,y,w,h are relative to that area, gap to the shorter stage edge. Group align is start, center or end. The group can avoid a list of fixed element IDs. Its members' x/y are offsets. For moving labels use `avoid:"auto"` for foreground obstacles or `avoid:["hero"]` for explicit IDs, plus safe and avoidBand as needed. The subtitle band comes from the host. Check overflow, overlap, avoidance and flat-frame warnings at entry, hold and exit. Inspect transitions in motion too.
 
+Set scene `frame:"aboveCaptions"` for a common safe coordinate system ending at the host subtitle band, or `"safe"` for the entire safe area. The scene `background` stays full bleed. A media grid can use `{id:"pair",ids:["left","right"],weights:[{beat:0,values:[2,1]},{beat:2,values:[1,2]}]}`. Use `fit:"cover",focus:[0.5,0.4]` for intentional image crops. Query `--track=layouts/pair` and patch via `{"layout":"pair","set":{"gap":0.03}}`. For compact element reads use `--ids=left,right --fields=image,focus`.
+
 See `examples/weekly` for an editorial motion sequence. Set `effect` to `rise` for one masked headline line, `roll` for a numeric text string with stationary separators, or `bars` for a nonnegative `values` array whose maximum takes `accent`. Set `duration` in seconds, `tracking` in em. Verify labels and values agree when changing data.
 
 ## 1. Build Static Props & Architectural Sets (`code2film model`)

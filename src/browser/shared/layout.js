@@ -1,3 +1,5 @@
+import { grid, gridKeys } from './grid.js'
+
 // Allocate one contiguous box around fixed obstacles, then arrange peers
 // inside it. All geometry is in stage pixels after this conversion.
 function box(e, width, height) {
@@ -34,6 +36,19 @@ function bounds(width, height, safe, useSafe) {
   return safe ?? { x: width * 0.05, y: height * 0.05, w: width * 0.9, h: height * 0.9 }
 }
 
+// Resolve all fractional positions against one content box, including
+// headers and footers outside groups. The scene backdrop stays full bleed.
+export function viewport(ctx, frame) {
+  if (!frame || frame === 'stage') return ctx
+  const { x, y, w, h } = bounds(ctx.stage.width, ctx.stage.height, ctx.safe, true)
+  const bottom = frame === 'aboveCaptions' && ctx.band ? Math.min(y + h, ctx.band.y) : y + h
+  if (bottom <= y || w <= 0) throw new Error('No usable safe area')
+  const safe = { x: 0, y: 0, w, h: bottom - y }
+  let band = null
+  if (ctx.band && frame === 'safe') band = { ...ctx.band, x: ctx.band.x - x, y: ctx.band.y - y }
+  return { stage: { width: w, height: safe.h }, safe, band, x, y, data: ctx.data }
+}
+
 // A label must not jump between disconnected pockets as the nearest side
 // changes. Bound each obstacle over the whole label lifetime, then pick
 // one pocket that minimizes the worst detour at either end of the motion.
@@ -65,6 +80,7 @@ export function planLabels(rows, ctx) {
   for (const row of rows) {
     const { e, obstacles, from, to } = row
     const travel = envelope(row, byId, width, height)
+    if (row.gridBounds) travel.box = row.gridBounds
     row.travel = travel
     if (!obstacles.length && !e.avoidBand) continue
     const others = obstacles.map(id => byId.get(id)).filter(o => o.to > from && o.from < to).map(o => o.travel.box)
@@ -129,14 +145,20 @@ export function groups(data) {
   const layouts = data.layouts ?? []
   if (!Array.isArray(layouts)) throw new Error('Expected layouts array')
   const items = new Map(data.elements.map(e => [e.id, e]))
-  const used = new Set()
+  const used = new Set(), names = new Set()
   for (const g of layouts) {
     if (!Array.isArray(g?.ids) || !g.ids.length || !Array.isArray(g.avoid ?? [])) throw new Error('Layout needs ids and optional avoid list')
+    if (g.id !== undefined) {
+      if (typeof g.id !== 'string' || !g.id.trim() || names.has(g.id)) throw new Error('Expected unique layout ID')
+      names.add(g.id)
+    }
+    if (g.weights !== undefined) gridKeys(g, data.bpm)
     if (!['auto', 'row', 'column'].includes(g.axis ?? 'auto') || !['start', 'center', 'end'].includes(g.align ?? 'center')) throw new Error('Invalid layout axis or alignment')
     for (const k of ['x', 'y', 'w', 'h', 'gap']) if (k in g && !Number.isFinite(g[k])) throw new Error('Invalid layout ' + k)
     if (g.gap < 0 || g.w <= 0 || g.h <= 0) throw new Error('Invalid layout dimensions')
     for (const id of g.ids) {
       if (used.has(id) || !items.has(id) || items.get(id).follow !== undefined) throw new Error('Invalid or repeated layout member: ' + id)
+      if (g.weights && items.get(id).text !== undefined) throw new Error('Use unweighted flow for text: ' + id)
       used.add(id)
     }
   }
@@ -150,6 +172,7 @@ export function groups(data) {
 export function arrange(rows, layouts, ctx) {
   const { width, height } = ctx.stage
   const byId = new Map(rows.map(r => [r.e.id, r]))
+  const grids = []
   for (const g of layouts) {
     const gap = (g.gap ?? 0.025) * Math.min(width, height)
     const outer = bounds(width, height, ctx.safe, g.safe)
@@ -162,6 +185,12 @@ export function arrange(rows, layouts, ctx) {
     if (!choices.length) throw new Error('No layout space for ' + g.ids.join(','))
     let rect = choices[0]
     const peers = g.ids.map(id => byId.get(id))
+    if (g.weights) {
+      const update = grid(g, peers, rect, gap, ctx)
+      update(0)
+      grids.push(update)
+      continue
+    }
     const align = { start: 0, center: 0.5, end: 1 }[g.align ?? 'center']
     const available = (size) => size - gap * (peers.length - 1)
     const measure = column => peers.map(({ e, node }) => {
@@ -198,4 +227,5 @@ export function arrange(rows, layouts, ctx) {
       y += h + gap
     }
   }
+  return t => { for (const update of grids) update(t) }
 }

@@ -1,6 +1,6 @@
 // One data-driven layer. Also usable alongside hand-authored draw functions.
 import { accent } from './accents.js'
-import { arrange, place, planLabels } from './shared/layout.js'
+import { arrange, place, planLabels, viewport } from './shared/layout.js'
 import { elements } from './shared/elements.js'
 import { channel, progress } from './motion.js'
 
@@ -35,15 +35,21 @@ function pose(e, tracks, elapsed, remaining) {
 }
 
 export function composition(ctx) {
-  const { width, height } = ctx.stage
+  let view
   const layer = document.createElement('div')
   layer.dataset.composition = ''
   Object.assign(layer.style, { position: 'absolute', inset: '0', overflow: 'hidden' })
   const parent = ctx.layer ?? ctx.root
-  parent.append(layer)
-  let source, rows
+  const backdrop = document.createElement('div')
+  Object.assign(backdrop.style, { position: 'absolute', inset: '0' })
+  parent.append(backdrop, layer)
+  let source, rows, layout
   function mount(data) {
     rows = elements(data)
+    view = viewport(ctx, data.frame)
+    const { width, height } = view.stage
+    backdrop.style.backgroundColor = data.background ?? 'transparent'
+    Object.assign(layer.style, { left: (view.x ?? 0) + 'px', top: (view.y ?? 0) + 'px', width: width + 'px', height: height + 'px' })
     layer.replaceChildren()
     const nodes = data.elements.map(e => {
       const node = document.createElement(e.image ? 'img' : 'div')
@@ -55,7 +61,8 @@ export function composition(ctx) {
         position: 'absolute', top: '0', left: '0', boxSizing: 'border-box',
         width: (e.w ?? 1) * width + 'px', height: (e.h ?? 1) * height + 'px',
         display: 'flex', alignItems: 'center', justifyContent: { left: 'start', right: 'end', center: 'center' }[align],
-        textAlign: align, whiteSpace: 'pre-wrap', textWrap: 'balance', overflowWrap: 'anywhere', objectFit: 'contain',
+        textAlign: align, whiteSpace: 'pre-wrap', textWrap: 'balance', overflowWrap: 'anywhere', objectFit: e.fit ?? 'contain',
+        objectPosition: (e.focus ?? [0.5, 0.5]).map(n => n * 100 + '%').join(' '),
         letterSpacing: (e.tracking ?? 0) + 'em',
         color: e.color ?? '#111', backgroundColor: e.background ?? 'transparent',
         font: (e.weight ?? 500) + ' ' + (e.font ?? 0.06) * Math.min(width, height) + 'px/1.1 system-ui',
@@ -72,13 +79,15 @@ export function composition(ctx) {
       row.tracks = channels(row.e)
       row.effect = accent(row.node, row.e)
     }
-    arrange(rows, data.layouts ?? [], ctx)
-    planLabels(rows, ctx)
+    layout = arrange(rows, data.layouts ?? [], view)
+    planLabels(rows, view)
     source = data
   }
   mount(ctx.data)
   return t => {
     if (source !== ctx.data) mount(ctx.data)
+    const { width, height } = view.stage
+    layout(t)
     const poses = new Map()
     for (const row of rows) {
       const { e, from, to, node, origin, effect } = row
@@ -87,7 +96,7 @@ export function composition(ctx) {
       if (origin) { p.x += origin[0]; p.y += origin[1] }
       const parent = poses.get(e.follow)
       if (parent) { p.x += parent.x; p.y += parent.y }
-      place(row, p, poses, ctx, t >= from && t < to)
+      place(row, p, poses, view, t >= from && t < to)
       poses.set(e.id, p)
       node.style.visibility = t >= from && t < to ? 'visible' : 'hidden'
       const x = p.x * width, y = p.y * height
