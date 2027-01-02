@@ -34,7 +34,7 @@ async function resolvedActs(file, target, rev, data, start, count, range, browse
   }
 }
 
-export async function sceneData(file, { select, start, count, range, edit, dry, resolved, browser }) {
+export async function sceneData(file, { select, start, count, range, edit, dry, resolved, browser, ids, fields }) {
   if (path.extname(file) !== '.html' || !fs.statSync(file).isFile()) throw new Error('Expected scene.html')
   const target = file.slice(0, -5) + '.json'
   const { data, rev } = read(target)
@@ -47,8 +47,9 @@ export async function sceneData(file, { select, start, count, range, edit, dry, 
   }
   if (resolved) {
     if (!index(start) || !index(count)) throw new Error('Invalid slice')
+    if (ids || fields) throw new Error('Element queries do not resolve actions')
     if (select && select !== 'acts') throw new Error('--resolved only supports acts')
     return resolvedActs(file, target, rev, data, start, count, range, browser)
   }
-  return { rev, ...inspectScene(data, { select, start, count, range }) }
+  return { rev, ...inspectScene(data, { select, start, count, range, ids, fields }) }
 }

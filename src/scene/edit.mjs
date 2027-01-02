@@ -189,14 +189,38 @@ export function editScene(source, ops) {
   return { data, summary: { ...result, lengths: Object.fromEntries([...names].map(n => [n, track(data, n).length])) } }
 }
 
-export function inspectScene(data, { select, start = 0, count = 8, range } = {}) {
+function selection(list, name) {
+  if (list === undefined) return null
+  if (!Array.isArray(list) || !list.length || !list.every(v => typeof v === 'string' && v.trim())) {
+    throw new Error('Expected a nonempty list of ' + name)
+  }
+  return new Set(list)
+}
+
+export function inspectScene(data, { select, start = 0, count = 8, range, ids, fields } = {}) {
+  const wanted = selection(ids, 'IDs'), columns = selection(fields, 'fields')
+  if (wanted || columns) {
+    select ??= 'elements'
+    if (typeof select !== 'string' || (select !== 'elements' && !select.startsWith('elements/'))) throw new Error('ids and fields are for elements')
+    if (wanted && select !== 'elements') throw new Error('Choose ids or one element track')
+  }
   if (select !== undefined && typeof select !== 'string') throw new Error('Expected track name')
   if (!index(start) || !index(count)) throw new Error('Invalid slice')
   if (select === 'elements' || select?.startsWith('elements/') || (select === undefined && range && data.elements && !tracks(data).length)) {
     if (range !== undefined) validateRange(range)
-    const rows = elements(data).filter(({ e, from, to }) =>
-      (select === 'elements' || e.id === select.slice(9)) && (!range || (from < range[1] && to > range[0])))
-    return { length: rows.length, start, rows: rows.slice(start, start + count).map(r => r.e) }
+    const all = elements(data)
+    if (wanted) {
+      const known = new Set(all.map(r => r.e.id))
+      for (const id of wanted) if (!known.has(id)) throw new Error('Unknown element: ' + id)
+    }
+    const rows = all.filter(({ e, from, to }) =>
+      (select === 'elements' || e.id === select.slice(9)) && (!wanted || wanted.has(e.id)) &&
+      (!range || (from < range[1] && to > range[0]))).sort((a, b) => a.i - b.i)
+    const project = ({ e }) => {
+      if (!columns) return e
+      return Object.fromEntries(Object.entries(e).filter(([k]) => k === 'id' || columns.has(k)))
+    }
+    return { length: rows.length, start, rows: rows.slice(start, start + count).map(project) }
   }
   if (range !== undefined) {
     const rows = []

@@ -20,6 +20,7 @@ if (option('packs')) process.env.CODE2FILM_PACKS = option('packs')
 const usage = `code2film preview <scene.html> [--port=4400] [--no-open]
     the scene in a browser: play it, step through it, pick its objects
 code2film inspect <scene.html> [--track=shots|acts|objects/<id>] [--range=2,4] [--start=0 --count=8]
+    --ids=title,label --fields=text,color returns only selected fields plus IDs
     --track=elements or elements/<id> returns elements overlapping the range
     --resolved runs the scene for overlapping acts [index,from,to,row] in clip seconds
     revision and lengths or slice. Range selects starts in clip seconds [from,to)
@@ -56,10 +57,11 @@ or CODE2FILM_FFMPEG).`
 
 try {
   if ((command === 'inspect' || command === 'edit') && file) {
-    const allowed = command === 'edit' ? /^--dry-run$/ : /^--(resolved|(track|start|count|range|browser)=.+)$/
+    const allowed = command === 'edit' ? /^--dry-run$/ : /^--(resolved|(track|start|count|range|browser|ids|fields)=.+)$/
     if (rest.some(a => a !== file && !allowed.test(a))) throw new Error('Unexpected scene data option')
     console.log(JSON.stringify(await sceneData(file, {
       resolved: flags.has('--resolved'), browser: option('browser'),
+      ids: option('ids')?.split(','), fields: option('fields')?.split(','),
       select: option('track'), range: option('range')?.split(',').map(v => v.trim() ? Number(v) : NaN),
       start: Number(option('start') ?? 0), count: Number(option('count') ?? 8),
       edit: command === 'edit', dry: flags.has('--dry-run')
