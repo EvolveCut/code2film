@@ -1,6 +1,6 @@
 # code2film 架构
 
-Code2Film 是独立的 Apache-2.0 项目。只依赖 Node、自己的模块与 package.json 声明的包。EvolveCut 使用浏览器运行时、动作搜索和模型编译三个入口。设计见 TECH.md，待办见 TODO.md。
+Code2Film 是独立的 Apache-2.0 项目。只依赖 Node、自己的模块与 package.json 声明的包。EvolveCut 使用浏览器运行时、动作搜索、场景数据编辑和模型编译四个入口。设计见 TECH.md，待办见 TODO.md。
 
 ## 1. 三个运行的地方
 
@@ -36,7 +36,8 @@ bin/code2film.mjs            src/preview/                    src/browser/
 | `src/browser/mocap.js` | `code2film/mocap.js`。动捕重定向：BVH 或 glTF 的一段动作套到人偶上（TECH §8.8）；`action(名字, 人偶)` 取动作包里的动作。姿态只由问的时间定，不留状态 |
 | `src/browser/acts.js` | `code2film/acts.js`。人做什么、机位、变速即数据（§3.5 `acts`、`mounts`、`speed`）：`cast` 在 setup 里装好，给回 `perform(t)`，draw 里最先调它。登记在通用层，宿主经 `objects().acts` 拿到算好时间的动作；也交出每一刻量得到的毛病（TECH §9）。拿起时手离物体太远、时刻找不到，抛出说清楚的错 |
 | `src/browser/shared/clock.js` | 纯数学模块，供播放器和 CLI 共用。CLI 只可从浏览器目录引入此共享层，不能依赖页面环境。 |
-| `src/cli/edit.mjs`、`data.mjs` | 按轨道和片段时间查询、批量修改。预览和命令行按同一版本校验并替换场景数据。 |
+| `src/scene/edit.mjs` | 纯数据入口，`inspectScene` 按轨道和片段时间查询，`editScene` 返回修改后的副本与复核时间。 |
+| `src/cli/edit.mjs`、`data.mjs` | 命令行参数、动作时间解析与文件落盘。预览和命令行按同一版本校验并替换场景数据。 |
 | `src/browser/motion.js` | 单段进度与状态序列。按秒取任意时刻，复用 keys.js 的曲线。场景通过 film.marks 把采样时间交给 check |
 | `src/browser/keys.js` | 物体的关键帧（§3.5 `objects`），由 `perform(t)` 每帧最先摆 |
 | `src/browser/shots.js` | `code2film/shots.js`。相机即数据（§3.5 `shots`）：`shoot(stage, shots, t)` 把相机放到 t 时该在的地方 |
